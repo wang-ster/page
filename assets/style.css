@@ -655,3 +655,31 @@ html.previewing .app, html.previewing .player-shell{padding-top:52px}
 .cc-chip.g-sl{background:#7fb3d6}
 .cc-grade{font-size:16px}
 .fchip.late.on{background:var(--amber); color:var(--ink); box-shadow:inset -2px -2px 0 #a8641a}
+
+/* =====================================================================
+   v5: profile pictures
+   ===================================================================== */
+.av{width:var(--s,28px); height:var(--s,28px); flex:none; display:inline-grid; place-items:center; overflow:hidden;
+  background:radial-gradient(circle at 50% 35%, #1d5f8a, #071a2e); border:2px solid var(--ink); box-shadow:0 0 0 1px #1d4a66; vertical-align:middle}
+.av img{width:100%; height:100%; object-fit:cover; display:block}
+.av img.pxl{image-rendering:pixelated; image-rendering:crisp-edges}
+.av svg{width:78%; height:78%}
+.avatar .av{border:none; box-shadow:none; background:none}
+.who-cell{display:flex; align-items:center; gap:10px}
+/* profile picture editor */
+.ave{display:grid; grid-template-columns:minmax(0,1fr) 220px; gap:18px; margin-top:12px}
+.ave-side{display:flex; flex-direction:column; gap:10px}
+.ave-prev{display:flex; flex-direction:column; gap:10px; align-items:flex-start}
+.ave-prev .av.big{--s:128px}
+.ave-prev-row{display:flex; align-items:center; gap:10px}
+.ave-drop{min-height:220px; justify-content:center}
+.ave-view{width:256px; height:256px; max-width:100%; border:3px solid var(--ink); box-shadow:0 0 0 2px var(--accent-dk); cursor:grab; touch-action:none; background:#020a14}
+.ave-view:active{cursor:grabbing}
+.paint-bar{display:flex; gap:6px; flex-wrap:wrap; margin:8px 0}
+.paint-canvas{width:320px; height:320px; max-width:100%; border:3px solid var(--ink); box-shadow:0 0 0 2px var(--accent-dk); cursor:crosshair; touch-action:none; image-rendering:pixelated}
+.palette{display:grid; grid-template-columns:repeat(13, 24px); gap:4px; margin-top:8px}
+.palette .sw{width:24px; height:24px; border:2px solid var(--ink); cursor:pointer; padding:0}
+.palette .sw.on{outline:3px solid #fff; outline-offset:-1px}
+.palette .sw.custom{background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red); position:relative; overflow:hidden}
+.palette .sw.custom input{position:absolute; inset:0; opacity:0; cursor:pointer}
+@media (max-width:760px){ .ave{grid-template-columns:1fr} .palette{grid-template-columns:repeat(8, 24px)} }

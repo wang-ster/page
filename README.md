@@ -26,7 +26,8 @@ In **SQL Editor → New query**, run each of these files in order (paste all of 
 5. `supabase/update-chat.sql`: the class chat.
 6. `supabase/update-first-login.sql`: new students choose their own password the first time they log in.
 7. `supabase/update-character-late.sql`: the Late (L) mark on the Character Chart.
-8. `supabase/intel-news.sql`: the Intel news feed. The database fetches cybersecurity news every 30 minutes.
+8. `supabase/update-avatars.sql`: profile pictures.
+9. `supabase/intel-news.sql`: the Intel news feed. The database fetches cybersecurity news every 30 minutes.
    Then run this as its own query to fetch the first batch now: `select public.intel_refresh();`
 
 ### 3. Connect the website
@@ -101,6 +102,19 @@ Click **👁 View as student** in the Console (or **gear → View as student**).
 - draft labs hidden and locked questions locked
 
 You can click through labs, type answers and try uploads, but nothing is saved, submitted or bought. A striped bar at the top reminds you; click **Exit Student View** to return. It only affects that browser tab, and opening any CISO page ends it automatically.
+
+## Profile pictures (everyone)
+Click your portrait in the top-left (or **gear → Profile picture**):
+- **Upload photo:** pick a file, drag one in, or paste one. Drag to position it, zoom in, then choose how pixelated it should be (Off, Light, Medium, Heavy, Extreme), with optional **Retro colors**.
+- **Paint avatar:** draw a 16×16 pixel character with the pencil, eraser, fill and color picker. **Mirror** paints both halves at once, and **Start from default avatar** gives you something to edit.
+
+Pictures appear next to names everywhere:
+- the top bar and chat messages
+- Operators, gradebook and requisitions
+- Character Chart and Live Monitor
+- the review page
+
+Everyone in the class can see them. You can remove any student's picture with **Operators → Remove pic**.
 
 ## Backgrounds (everyone)
 Click the **gear → Background** to choose a scene (SOC Room, Calm Grid, Night Sky, Minimal), a color, how much to dim it, and whether it animates. **My image** turns any uploaded picture into pixel art (Chunky / Medium / Fine). Settings are saved for each user on that device, so students on shared computers each keep their own.

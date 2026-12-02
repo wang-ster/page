@@ -11,6 +11,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="assets/settings.js"></script>
 <script src="assets/core.js"></script>
+<script src="assets/avatar.js"></script>
 </head>
 <body>
 <canvas id="splash" width="320" height="180"></canvas>
@@ -54,7 +55,7 @@
   const $ = s => document.getElementById(s);
   const isCiso = me.role === 'ciso';
   const PV = Core.preview;
-  let settings = { enabled: true, slow_seconds: 3, blocked: [] }, msgs = [], myMuted = false, lastSig = '';
+  let settings = { enabled: true, slow_seconds: 3, blocked: [] }, msgs = [], myMuted = false, lastSig = '', avAt = 0;
 
   const time = iso => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const day  = iso => new Date(iso).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
@@ -64,6 +65,9 @@
     settings = must(await sb.from('chat_settings').select('*').eq('id', 1).maybeSingle()) || settings;
     const rows = must(await sb.from('chat_messages').select('*').order('created_at', { ascending: false }).limit(150));
     msgs = rows.reverse().filter(m => isCiso || !m.deleted);   // the database already hides deleted ones from students
+    const force = Date.now() - avAt > 30000; if (force) avAt = Date.now();   // pick up new pictures every 30 s
+    await Core.loadAvatars(msgs.map(m => m.user_id), force);
+    if (force) lastSig = '';
     if (!isCiso) myMuted = !!(must(await sb.from('profiles').select('chat_muted').eq('id', me.id).maybeSingle()) || {}).chat_muted;
     render();
   }
@@ -96,7 +100,7 @@
       const head = d !== lastDay ? `<div class="chat-day">${esc(d)}</div>` : '';
       lastDay = d; lastAuthor = m.user_id; lastAt = at;
       return `${head}<div class="msg ${mine ? 'mine' : ''} ${m.author_role === 'ciso' ? 'ciso' : ''} ${m.deleted ? 'deleted' : ''} ${grouped ? 'grouped' : ''}" data-id="${m.id}" data-user="${m.user_id}">
-        ${grouped ? '' : `<div class="msg-head"><b class="${isCiso && m.author_role !== 'ciso' ? 'who' : ''}" title="${isCiso && m.author_role !== 'ciso' ? 'Click to mute/unmute' : ''}">${esc(m.author)}</b>
+        ${grouped ? '' : `<div class="msg-head">${Core.avatar(m.user_id, 26)}<b class="${isCiso && m.author_role !== 'ciso' ? 'who' : ''}" title="${isCiso && m.author_role !== 'ciso' ? 'Click to mute/unmute' : ''}">${esc(m.author)}</b>
           ${m.author_role === 'ciso' ? '<span class="role-tag">CISO</span>' : ''}<span class="t">${time(m.created_at)}</span></div>`}
         <div class="msg-body">${esc(m.body)}</div>
         ${isCiso ? `<div class="msg-tools">${m.deleted ? '<span class="stamp denied">DELETED</span><button class="btn sm ghost" data-restore>RESTORE</button>' : '<button class="btn sm red" data-del>DELETE</button>'}</div>` : ''}
@@ -140,9 +144,10 @@
     };
     $('mutedBtn').onclick = async () => {
       const list = must(await sb.from('profiles').select('id,username,display_name,chat_muted').eq('role', 'analyst'));
+      await Core.loadAvatars(list.map(s => s.id));
       Core.sortStudents(list);
       const m = modal(`<h3>MUTE STUDENTS</h3><p class="note">Muted students can still read the chat but can't post.</p>
-        <div class="modal-list">${list.map(s => `<button class="op-row" data-u="${s.id}"><b>${esc(s.display_name || s.username)}</b>
+        <div class="modal-list">${list.map(s => `<button class="op-row" data-u="${s.id}">${Core.avatar(s.id, 26)}<b>${esc(s.display_name || s.username)}</b>
           <span class="stamp ${s.chat_muted ? 'denied' : 'fulfilled'}">${s.chat_muted ? 'MUTED' : 'CAN POST'}</span></button>`).join('') || '<p class="note">No students yet.</p>'}</div>`);
       m.el.querySelectorAll('[data-u]').forEach(b => b.onclick = async () => {
         const s = list.find(x => x.id === b.dataset.u);

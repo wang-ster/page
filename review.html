@@ -11,6 +11,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="assets/settings.js"></script>
 <script src="assets/core.js"></script>
+<script src="assets/avatar.js"></script>
 <script src="assets/labkit.js"></script>
 </head>
 <body>
@@ -42,7 +43,8 @@
   const name = st.display_name || st.username;
   document.title = `${name} · ${lab.code}`;
   $('code').textContent = `${lab.code} · ${lab.title}`;
-  $('title').textContent = name.toUpperCase();
+  await Core.loadAvatars([userId], true);
+  $('title').innerHTML = `<span class="who-cell">${Core.avatar(userId, 36)}${Core.esc(name.toUpperCase())}</span>`;
 
   let comp = null, live = null, mode = null, lastSig = '';
   const imgUrl = async path => (await sb.storage.from('screenshots').createSignedUrl(path, 3600)).data.signedUrl;

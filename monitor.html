@@ -11,6 +11,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="assets/settings.js"></script>
 <script src="assets/core.js"></script>
+<script src="assets/avatar.js"></script>
 <script src="assets/labkit.js"></script>
 </head>
 <body>
@@ -51,6 +52,7 @@
 
   const labs = must(await sb.from('labs').select('id,code,title,kind,published').order('created_at'));
   const students = Core.sortStudents(must(await sb.from('profiles').select('id,username,display_name,sort_order').eq('role', 'analyst')));
+  await Core.loadAvatars(students.map(s => s.id), true);
   let labId = params.get('lab') || (labs[0] && labs[0].id);
   $('labSel').innerHTML = labs.map(l => `<option value="${l.id}" ${l.id === labId ? 'selected' : ''}>${esc(l.code)} · ${esc(l.title)}${l.published ? '' : ' (draft)'}</option>`).join('');
   $('labSel').onchange = e => { labId = e.target.value; history.replaceState(null, '', `monitor.html?lab=${labId}`); load(); };
@@ -99,7 +101,7 @@
       }
       const stampCls = { 'NOT STARTED': 'draft', WORKING: 'pending', SUBMITTED: 'new', GRADED: 'fulfilled', UNLOCKED: 'pending' }[status];
       return `<a class="mon frame sm ${s || c ? '' : 'idle'}" href="review.html?lab=${labId}&user=${st.id}">
-        <h3>${esc(st.display_name || st.username)}</h3>
+        <div class="who-cell">${Core.avatar(st.id, 32)}<h3>${esc(st.display_name || st.username)}</h3></div>
         <div><span class="stamp ${stampCls}">${status}</span>${c && c.graded_at ? ` <span class="muted">grade ${esc(c.grade ?? '—')}</span>` : ''}</div>
         ${prog}
         <span class="muted">${recent ? '<span class="live-dot"></span>' : ''}active ${ago(s && s.updated_at)}</span>

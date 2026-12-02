@@ -111,6 +111,29 @@
   }
 
   // Every page except login calls this. No session → login page.
+  /* ---------------- PROFILE PICTURES ----------------
+     AV caches id → image (or '' for none). Call loadAvatars(ids) before drawing,
+     then avatar(id, size) returns the picture (or the default pixel analyst). */
+  const AV = {};
+  async function loadAvatars(ids, force){
+    const need = [...new Set(ids.filter(Boolean))].filter(id => force || !(id in AV));
+    if (!need.length || !sb) return;
+    need.forEach(id => { if (!(id in AV)) AV[id] = ''; });
+    try {
+      const { data, error } = await sb.from('avatars').select('user_id,image').in('user_id', need);
+      if (error) return;
+      if (force) need.forEach(id => AV[id] = '');
+      (data || []).forEach(r => AV[r.user_id] = r.image);
+    } catch(e){}
+  }
+  function avatar(id, size = 28, title = ''){
+    const src = AV[id];
+    return `<span class="av" style="--s:${size}px"${title ? ` title="${esc(title)}"` : ''}>${src
+      ? `<img src="${esc(src)}" alt="" onload="if(this.naturalWidth<=64)this.classList.add('pxl')">`
+      : pixelSVG(ICONS.analyst)}</span>`;
+  }
+  function setAvatar(id, image){ AV[id] = image || ''; renderHUD(); }
+
   async function guard(){
     if (!sb){ location.replace('login.html'); return never(); }
     const { data: { session } } = await sb.auth.getSession();
@@ -132,7 +155,7 @@
     const p = ME;
     const pct = p.next_xp ? (p.xp - p.cur_xp) / (p.next_xp - p.cur_xp) : 1;
     el.innerHTML = `
-      <button class="avatar" id="whoBtn" title="Profile & settings">${icon('analyst')}</button>
+      <button class="avatar" id="whoBtn" title="Change profile picture">${AV[p.id] ? avatar(p.id, 48) : icon('analyst')}</button>
       <div class="player">
         <div class="player-name"><span class="lv">LV.${p.level}</span><span class="rank">${esc(p.rank)}</span>
           <span class="callsign">// ${esc(p.display_name || p.username)}</span>${p.role === 'ciso' ? '<span class="role-tag">CISO</span>' : ''}</div>
@@ -147,7 +170,7 @@
         <button class="icon-btn" id="mailBtn" aria-label="Announcements">${icon('envelope')}<span class="badge" data-ann hidden></span></button>
         <button class="icon-btn" id="setBtn" aria-label="Settings">${icon('gear')}</button>
       </div>`;
-    el.querySelector('#whoBtn').onclick = showSettings;
+    el.querySelector('#whoBtn').onclick = () => window.AvatarEditor ? AvatarEditor.open() : showSettings();
     el.querySelector('#mailBtn').onclick = showAnnouncements;
     el.querySelector('#setBtn').onclick = showSettings;
     hydrate(el);
@@ -225,11 +248,13 @@
     const m = modal(`<h3>OPERATOR SETTINGS</h3>
       <p class="note">Signed in as <b>${esc(ME.username)}</b> · ${REAL && REAL.role === 'ciso' ? 'Chief Information Security Officer' + (PREVIEW ? ' (in Student View)' : '') : 'Analyst'}</p>
       <div class="modal-list">
+        <button class="op-row" id="sAv">${avatar(ME.id, 26)}<b>PROFILE PICTURE</b></button>
         <button class="op-row" id="sPw">${icon('lock')}<b>CHANGE PASSWORD</b></button>
         <button class="op-row" id="sBg">${icon('star')}<b>BACKGROUND</b><span>${BG_SCENES[bgGet().scene] || ''}</span></button>
         ${REAL && REAL.role === 'ciso' ? `<button class="op-row" id="sPv">${icon('analyst')}<b>${PREVIEW ? 'EXIT STUDENT VIEW' : 'VIEW AS STUDENT'}</b><span>${PREVIEW ? 'ON' : ''}</span></button>` : ''}
         <button class="op-row" id="sOut">${icon('arrow')}<b>LOG OUT</b></button>
       </div>`);
+    m.el.querySelector('#sAv').onclick = () => { m.close(); window.AvatarEditor && AvatarEditor.open(); };
     const pv = m.el.querySelector('#sPv'); if (pv) pv.onclick = () => setPreview(!PREVIEW);
     m.el.querySelector('#sBg').onclick = () => { m.close(); showBackground(); };
     m.el.querySelector('#sOut').onclick = async () => { await sb.auth.signOut(); location.replace('login.html'); };
@@ -714,6 +739,7 @@
     if (opts.ciso && ME.role !== 'ciso'){ location.replace('index.html'); return never(); }
     previewBar();
     await forcePasswordChange();
+    await loadAvatars([REAL.id]);
     renderHUD(); renderNav(active); annBadge(); if (active !== 'CHAT') chatBadge(); startIdleWatch();
     // show this user's own background (the login screen used whoever logged in last on this device)
     const mine = store.get(bgKey('bg')) || '{}', myImg = store.get(bgKey('bgimg')) || '';
@@ -725,6 +751,6 @@
 
   window.Core = {
     init, sb, api, must, configured, refreshMe, get me(){ return ME; }, get preview(){ return PREVIEW; }, get realMe(){ return REAL; }, setPreview,
-    hydrate, splash, showBackground, sortStudents, markAnnouncementsSeen, icon, esc, modal, confirmBox, toast, store, showAnnouncements, cfg: CFG
+    hydrate, splash, showBackground, sortStudents, loadAvatars, avatar, setAvatar, avatarCache: AV, pixelArt: { PAL, ICONS }, markAnnouncementsSeen, icon, esc, modal, confirmBox, toast, store, showAnnouncements, cfg: CFG
   };
 })();
