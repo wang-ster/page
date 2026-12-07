@@ -266,11 +266,11 @@
         <ul class="pw-rules" id="pRules"></ul>
         <p class="err" id="pe"></p>
         <div class="modal-actions"><button class="btn ghost" data-close>CANCEL</button><button class="btn green" id="go">SAVE</button></div>`);
-      const valid = passwordChecklist(p.el.querySelector('#p1'), p.el.querySelector('#pRules'), p.el.querySelector('#p2'));
+      const attempt = passwordChecklist(p.el.querySelector('#p1'), p.el.querySelector('#pRules'), p.el.querySelector('#p2'));
       p.el.querySelector('#go').onclick = async () => {
         const a = p.el.querySelector('#p1').value, b = p.el.querySelector('#p2').value, e = p.el.querySelector('#pe');
-        if (a !== b) return e.textContent = "Passwords don't match.";
-        if (!valid()) return e.textContent = 'Your password needs to meet every rule in the list.';
+        e.textContent = '';
+        if (!attempt()) return e.textContent = 'Not quite. Fix the requirement below and try again.';
         const { error } = await sb.auth.updateUser({ password: a });
         if (error) return e.textContent = friendlyPwError(error.message);
         try { await sb.rpc('password_changed'); } catch(err){}
@@ -720,16 +720,32 @@
         pw.length > 0 && !PW_COMMON.includes(letters) && !/(.)\1\1\1/.test(pw) && !sequential(low)]
     ];
   }
-  // live checklist under a password box; returns () => true when every rule passes
+  // Requirements stay hidden until the person tries to save. Each failed attempt reveals ONE
+  // problem (the first unmet rule). Revealed rules stay listed and turn green as they're fixed;
+  // only when they all pass does the next attempt reveal the next problem.
+  // Returns attempt(): true when everything passes.
   function passwordChecklist(input, list, confirm){
-    const draw = () => {
-      const rules = passwordRules(input.value);
-      const match = !confirm || !confirm.value || confirm.value === input.value;
-      list.innerHTML = rules.map(([t, ok]) => `<li class="${ok ? 'ok' : ''}">${ok ? '✔' : '✖'} ${esc(t)}</li>`).join('')
-        + (confirm ? `<li class="${confirm.value && match ? 'ok' : ''}">${confirm.value && match ? '✔' : '✖'} Both boxes match</li>` : '');
+    const revealed = [];                                       // indexes into the rule list, in reveal order
+    const rules = () => {
+      const r = passwordRules(input.value);
+      if (confirm) r.push(['Both boxes match', !!confirm.value && confirm.value === input.value]);
+      return r;
     };
-    input.addEventListener('input', draw); if (confirm) confirm.addEventListener('input', draw); draw();
-    return () => passwordRules(input.value).every(r => r[1]) && (!confirm || confirm.value === input.value);
+    const draw = flash => {
+      const r = rules();
+      list.innerHTML = revealed.map(i => `<li class="${r[i][1] ? 'ok' : ''} ${i === flash ? 'new' : ''}">${r[i][1] ? '✔' : '✖'} ${esc(r[i][0])}</li>`).join('');
+    };
+    const update = () => { if (revealed.length) draw(); };
+    input.addEventListener('input', update); if (confirm) confirm.addEventListener('input', update);
+    list.innerHTML = '';
+    return function attempt(){
+      const r = rules();
+      const stillFailing = revealed.find(i => !r[i][1]);
+      if (stillFailing !== undefined){ draw(stillFailing); return false; }       // fix what's already shown first
+      const next = r.findIndex((x, i) => !x[1] && !revealed.includes(i));
+      if (next === -1) return true;
+      revealed.push(next); draw(next); return false;
+    };
   }
   const friendlyPwError = msg => /different|same/i.test(msg) ? 'Pick something different from your current password.'
     : /weak|characters|length|should contain/i.test(msg) ? "That password doesn't meet the rules above." : msg;
@@ -755,12 +771,12 @@
       document.body.appendChild(back);
       const q = x => back.querySelector(x);
       q('#fp1').focus();
-      const valid = passwordChecklist(q('#fp1'), q('#fpRules'), q('#fp2'));
+      const attempt = passwordChecklist(q('#fp1'), q('#fpRules'), q('#fp2'));
       q('#fpOut').onclick = async () => { await sb.auth.signOut(); location.replace('login.html'); };
       const go = async () => {
         const a = q('#fp1').value, b = q('#fp2').value, e = q('#fpe');
-        if (a !== b) return e.textContent = "The two passwords don't match.";
-        if (!valid()) return e.textContent = 'Your password needs to meet every rule in the list.';
+        e.textContent = '';
+        if (!attempt()) return e.textContent = 'Not quite. Fix the requirement below and try again.';
         q('#fpGo').disabled = true;
         const { error } = await sb.auth.updateUser({ password: a });
         q('#fpGo').disabled = false;

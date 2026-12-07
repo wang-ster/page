@@ -117,7 +117,7 @@ When anyone chooses their own password (first login or **gear → Change passwor
 - nothing from their username or name
 - no common passwords or patterns (Password1!, aaaa, 1234, abcd)
 
-A live checklist shows each rule turning green.
+The requirements stay hidden until the student clicks Save. Each failed attempt reveals one problem at a time. Revealed rules stay listed and turn green as they're fixed, and the next problem only appears once those are done.
 
 ## Profile pictures (everyone)
 Click your portrait in the top-left (or **gear → Profile picture**):

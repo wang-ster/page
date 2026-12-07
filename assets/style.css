@@ -687,3 +687,5 @@ html.previewing .app, html.previewing .player-shell{padding-top:52px}
 /* password rules checklist */
 .pw-rules{list-style:none; margin:10px 0 4px; display:grid; gap:2px; font-size:18px; line-height:1.15}
 .pw-rules li{color:#ff8a9c} .pw-rules li.ok{color:var(--green)}
+.pw-rules li.new{animation:pwpop .5s steps(4)}
+@keyframes pwpop{0%{transform:translateX(-6px); background:#3a1420}50%{transform:translateX(4px)}100%{transform:none}}
