@@ -263,14 +263,16 @@
       const p = modal(`<h3>CHANGE PASSWORD</h3>
         <label class="lbl">New password</label><input class="inp" type="password" id="p1" autocomplete="new-password">
         <label class="lbl">Confirm</label><input class="inp" type="password" id="p2" autocomplete="new-password">
+        <ul class="pw-rules" id="pRules"></ul>
         <p class="err" id="pe"></p>
         <div class="modal-actions"><button class="btn ghost" data-close>CANCEL</button><button class="btn green" id="go">SAVE</button></div>`);
+      const valid = passwordChecklist(p.el.querySelector('#p1'), p.el.querySelector('#pRules'), p.el.querySelector('#p2'));
       p.el.querySelector('#go').onclick = async () => {
         const a = p.el.querySelector('#p1').value, b = p.el.querySelector('#p2').value, e = p.el.querySelector('#pe');
-        if (a.length < 6) return e.textContent = 'At least 6 characters.';
         if (a !== b) return e.textContent = "Passwords don't match.";
+        if (!valid()) return e.textContent = 'Your password needs to meet every rule in the list.';
         const { error } = await sb.auth.updateUser({ password: a });
-        if (error) return e.textContent = error.message;
+        if (error) return e.textContent = friendlyPwError(error.message);
         try { await sb.rpc('password_changed'); } catch(err){}
         p.close(); toast('PASSWORD UPDATED', 'Use it next time you log in.');
       };
@@ -691,6 +693,47 @@
       : (a, b) => (a.sort_order ?? 1e9) - (b.sort_order ?? 1e9) || byName(a, b));
   }
 
+  /* ---------------- PASSWORD POLICY ----------------
+     Used wherever someone chooses their own password. The symbol set matches
+     Supabase's "digits, lower and uppercase letters, symbols" requirement.    */
+  const PW_MIN = 10;
+  const PW_SYMBOLS = /[!@#$%^&*()_+\-=\[\]{};'\\:"|<>?,./`~]/;
+  const PW_COMMON = ['password','passw','welcome','qwerty','qwertyuiop','asdf','asdfgh','zxcvbn','letmein','admin','administrator',
+    'iloveyou','monkey','dragon','football','baseball','basketball','soccer','sunshine','princess','master','shadow','abc','abcdef',
+    'login','hello','trustno','superman','batman','starwars','whatever','computer','school','student','teacher','cyber','security',
+    'secret','changeme','default','test','guest','user','summer','winter','spring','autumn','fall','december','january'];
+  function passwordRules(pw, who = ME){
+    const low = pw.toLowerCase(), letters = low.replace(/[^a-z]/g, '');
+    const uname = (who && who.username || '').toLowerCase();
+    const names = (who && who.display_name || '').toLowerCase().split(/\s+/).filter(n => n.length >= 3);
+    const sequential = s2 => { for (let i = 0; i + 3 < s2.length; i++){
+      const c = [0,1,2,3].map(k => s2.charCodeAt(i + k));
+      if ((c[1]-c[0] === 1 && c[2]-c[1] === 1 && c[3]-c[2] === 1) || (c[1]-c[0] === -1 && c[2]-c[1] === -1 && c[3]-c[2] === -1)) return true; } return false; };
+    return [
+      [`At least ${PW_MIN} characters`, pw.length >= PW_MIN],
+      ['An uppercase letter (A–Z)', /[A-Z]/.test(pw)],
+      ['A lowercase letter (a–z)', /[a-z]/.test(pw)],
+      ['A number (0–9)', /[0-9]/.test(pw)],
+      ['A special character  ! @ # $ % ^ & * ? …', PW_SYMBOLS.test(pw)],
+      ["Doesn't contain your username or name", !(uname.length >= 2 && low.includes(uname)) && !names.some(n => low.includes(n))],
+      ['Not a common password or pattern (password1!, aaaa, 1234, abcd)',
+        pw.length > 0 && !PW_COMMON.includes(letters) && !/(.)\1\1\1/.test(pw) && !sequential(low)]
+    ];
+  }
+  // live checklist under a password box; returns () => true when every rule passes
+  function passwordChecklist(input, list, confirm){
+    const draw = () => {
+      const rules = passwordRules(input.value);
+      const match = !confirm || !confirm.value || confirm.value === input.value;
+      list.innerHTML = rules.map(([t, ok]) => `<li class="${ok ? 'ok' : ''}">${ok ? '✔' : '✖'} ${esc(t)}</li>`).join('')
+        + (confirm ? `<li class="${confirm.value && match ? 'ok' : ''}">${confirm.value && match ? '✔' : '✖'} Both boxes match</li>` : '');
+    };
+    input.addEventListener('input', draw); if (confirm) confirm.addEventListener('input', draw); draw();
+    return () => passwordRules(input.value).every(r => r[1]) && (!confirm || confirm.value === input.value);
+  }
+  const friendlyPwError = msg => /different|same/i.test(msg) ? 'Pick something different from your current password.'
+    : /weak|characters|length|should contain/i.test(msg) ? "That password doesn't meet the rules above." : msg;
+
   /* first login (or after a reset): the student must choose a new password before continuing */
   async function forcePasswordChange(){
     if (PREVIEW) return;
@@ -705,22 +748,23 @@
         <p class="note">Welcome, <b>${esc(ME.display_name || ME.username)}</b>! Before you start, replace the starting password with one only you know.</p>
         <label class="lbl">NEW PASSWORD</label><input class="inp" type="password" id="fp1" autocomplete="new-password">
         <label class="lbl">TYPE IT AGAIN</label><input class="inp" type="password" id="fp2" autocomplete="new-password">
-        <p class="hint">At least 8 characters. Don't reuse the starting password or a password from another site.</p>
+        <ul class="pw-rules" id="fpRules"></ul>
+        <p class="hint">Tip: a short sentence works well, like <b>Pizza-on-Fridays-2026!</b> (just don't use that one). Don't reuse a password from another site.</p>
         <p class="err" id="fpe"></p>
         <div class="modal-actions"><button class="btn ghost" id="fpOut">LOG OUT</button><button class="btn green" id="fpGo">SAVE PASSWORD</button></div></div>`;
       document.body.appendChild(back);
       const q = x => back.querySelector(x);
       q('#fp1').focus();
+      const valid = passwordChecklist(q('#fp1'), q('#fpRules'), q('#fp2'));
       q('#fpOut').onclick = async () => { await sb.auth.signOut(); location.replace('login.html'); };
       const go = async () => {
         const a = q('#fp1').value, b = q('#fp2').value, e = q('#fpe');
-        if (a.length < 8) return e.textContent = 'Use at least 8 characters.';
         if (a !== b) return e.textContent = "The two passwords don't match.";
-        if (a.toLowerCase() === (ME.username || '').toLowerCase()) return e.textContent = "Don't use your username as your password.";
+        if (!valid()) return e.textContent = 'Your password needs to meet every rule in the list.';
         q('#fpGo').disabled = true;
         const { error } = await sb.auth.updateUser({ password: a });
         q('#fpGo').disabled = false;
-        if (error) return e.textContent = /different|same/i.test(error.message) ? 'Pick something different from the starting password.' : error.message;
+        if (error) return e.textContent = /different|same/i.test(error.message) ? 'Pick something different from the starting password.' : friendlyPwError(error.message);
         await sb.rpc('password_changed');
         back.remove(); toast('PASSWORD SAVED', 'Use it next time you log in.'); done();
       };
@@ -751,6 +795,6 @@
 
   window.Core = {
     init, sb, api, must, configured, refreshMe, get me(){ return ME; }, get preview(){ return PREVIEW; }, get realMe(){ return REAL; }, setPreview,
-    hydrate, splash, showBackground, sortStudents, loadAvatars, avatar, setAvatar, avatarCache: AV, pixelArt: { PAL, ICONS }, markAnnouncementsSeen, icon, esc, modal, confirmBox, toast, store, showAnnouncements, cfg: CFG
+    hydrate, splash, showBackground, sortStudents, passwordRules, loadAvatars, avatar, setAvatar, avatarCache: AV, pixelArt: { PAL, ICONS }, markAnnouncementsSeen, icon, esc, modal, confirmBox, toast, store, showAnnouncements, cfg: CFG
   };
 })();

@@ -683,3 +683,7 @@ html.previewing .app, html.previewing .player-shell{padding-top:52px}
 .palette .sw.custom{background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red); position:relative; overflow:hidden}
 .palette .sw.custom input{position:absolute; inset:0; opacity:0; cursor:pointer}
 @media (max-width:760px){ .ave{grid-template-columns:1fr} .palette{grid-template-columns:repeat(8, 24px)} }
+
+/* password rules checklist */
+.pw-rules{list-style:none; margin:10px 0 4px; display:grid; gap:2px; font-size:18px; line-height:1.15}
+.pw-rules li{color:#ff8a9c} .pw-rules li.ok{color:var(--green)}

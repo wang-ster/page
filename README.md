@@ -30,6 +30,13 @@ In **SQL Editor → New query**, run each of these files in order (paste all of 
 9. `supabase/intel-news.sql`: the Intel news feed. The database fetches cybersecurity news every 30 minutes.
    Then run this as its own query to fetch the first batch now: `select public.intel_refresh();`
 
+### 2c. Password rules on the server
+In **Authentication → Sign In / Providers → Email** (the password settings):
+- **Minimum password length:** 10
+- **Password requirements:** *Lowercase, uppercase letters, digits and symbols*
+
+The site already checks these rules as students type. This setting makes Supabase enforce them too, so nobody can get around the page. Starting passwords you set in the Console aren't affected, and students must replace them at first login.
+
 ### 3. Connect the website
 1. In Supabase, go to **Project Settings → API**.
 2. Copy the **Project URL** and the **anon public** key.
@@ -102,6 +109,15 @@ Click **👁 View as student** in the Console (or **gear → View as student**).
 - draft labs hidden and locked questions locked
 
 You can click through labs, type answers and try uploads, but nothing is saved, submitted or bought. A striped bar at the top reminds you; click **Exit Student View** to return. It only affects that browser tab, and opening any CISO page ends it automatically.
+
+## Password rules
+When anyone chooses their own password (first login or **gear → Change password**), it must have:
+- at least 10 characters
+- an uppercase letter, a lowercase letter, a number and a special character
+- nothing from their username or name
+- no common passwords or patterns (Password1!, aaaa, 1234, abcd)
+
+A live checklist shows each rule turning green.
 
 ## Profile pictures (everyone)
 Click your portrait in the top-left (or **gear → Profile picture**):
