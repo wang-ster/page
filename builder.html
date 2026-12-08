@@ -13,6 +13,7 @@
 <script src="assets/core.js"></script>
 <script src="assets/avatar.js"></script>
 <script src="assets/labkit.js"></script>
+<script src="assets/pdflab.js"></script>
 </head>
 <body>
 <canvas id="splash" width="320" height="180"></canvas>
@@ -29,12 +30,21 @@
         <div class="actions">
           <a class="btn ghost sm" href="console.html#labs">◀ LABS</a>
           <a class="btn ghost sm" id="monitorLink" hidden>LIVE MONITOR</a>
+          <button class="btn ghost" id="pdfBtn" title="Turn a worksheet PDF into this lab's blocks">📄 IMPORT PDF</button>
           <button class="btn ghost" id="saveDraft">SAVE</button>
           <button class="btn green" id="savePub">SAVE &amp; PUBLISH</button>
         </div>
       </div>
       <div class="builder">
         <div class="col">
+          <div class="panel-box" id="pdfBox" hidden>
+            <h3>START FROM A PDF</h3>
+            <div class="lk-drop" id="pdfDrop" tabindex="0">
+              <b>📄 Drop a lab PDF here</b><span id="pdfDropMsg">or click to choose one. Questions, points and screenshot spots become blocks you can edit.</span>
+            </div>
+            <input type="file" id="pdfFile" accept="application/pdf,.pdf" hidden>
+          </div>
+          <div class="panel-box" id="pdfReport" hidden></div>
           <div class="panel-box">
             <div class="form-grid">
               <div><label class="lbl">CODE</label><input class="inp" id="code"></div>
@@ -159,6 +169,47 @@
   $('saveDraft').onclick = () => save(false);
   $('savePub').onclick = () => save(true);
   ['code','title','category','threat','xp','desc'].forEach(k => $(k).addEventListener('input', () => { readMeta(); }));
+
+  /* ---------- import from PDF ---------- */
+  const pdfBox = $('pdfBox'), pdfDrop = $('pdfDrop'), pdfFile = $('pdfFile');
+  pdfBox.hidden = !!labId;
+  if (location.hash === '#pdf' && !labId) pdfDrop.focus();
+  async function importPdf(file){
+    if (!file) return;
+    if (labId && lab.content.length && !await confirmBox('REPLACE LAB CONTENT',
+      'This replaces every block in this lab with the PDF. Students\' answers to the old blocks will no longer be shown. Nothing changes for students until you save.', 'REPLACE', true)) return;
+    const msg = $('pdfDropMsg'), was = msg.textContent;
+    pdfDrop.style.pointerEvents = 'none'; msg.textContent = 'Reading the PDF…';
+    try {
+      const r = await PdfLab.fromFile(file);
+      if (!r.content.length) throw new Error('Nothing in this PDF looked like lab content.');
+      lab.content = r.content;
+      if (!labId){
+        readMeta();
+        if (r.title) lab.title = r.title;
+        if (r.code && !all.some(l => l.code === r.code)) lab.code = r.code;
+        if (r.category) lab.category = r.category;
+      }
+      fillMeta(); renderBlocks(); preview();
+      const st = r.stats;
+      $('pdfReport').hidden = false;
+      $('pdfReport').innerHTML = `<h3>IMPORTED ${esc(file.name.toUpperCase())}</h3>
+        <p class="note"><b>${st.questions}</b> question${st.questions === 1 ? '' : 's'} · <b>${st.screenshots}</b> screenshot upload${st.screenshots === 1 ? '' : 's'} · <b>${st.sections}</b> section${st.sections === 1 ? '' : 's'} · <b>${st.points}</b> points on questions${st.shotPoints ? ` (+${st.shotPoints} written into screenshot prompts)` : ''}</p>
+        <p class="hint">This is a best guess from the PDF's layout. Before publishing, check the <b>points</b>, the <b>wording</b> of each block and the <b>screenshot prompts</b>.
+          Pictures in the PDF aren't copied; add them with <b>![](https://image-url)</b>. Nothing is saved until you click SAVE.</p>`;
+      pdfBox.hidden = true;
+      toast('PDF IMPORTED', `${st.questions} questions, ${st.screenshots} screenshot uploads. Review, then save.`);
+    } catch(e){
+      toast('IMPORT FAILED', e.message || String(e));
+    } finally { pdfDrop.style.pointerEvents = ''; msg.textContent = was; pdfFile.value = ''; }
+  }
+  pdfDrop.onclick = () => pdfFile.click();
+  pdfDrop.onkeydown = e => { if (e.key === 'Enter') pdfFile.click(); };
+  $('pdfBtn').onclick = () => pdfFile.click();
+  pdfFile.onchange = () => importPdf(pdfFile.files[0]);
+  pdfDrop.addEventListener('dragover', e => { e.preventDefault(); pdfDrop.classList.add('over'); });
+  pdfDrop.addEventListener('dragleave', () => pdfDrop.classList.remove('over'));
+  pdfDrop.addEventListener('drop', e => { e.preventDefault(); pdfDrop.classList.remove('over'); importPdf(e.dataTransfer.files[0]); });
 
   fillMeta(); renderBlocks(); preview();
 })();

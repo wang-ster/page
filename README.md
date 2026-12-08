@@ -83,6 +83,15 @@ The anon key is designed to be public. The database rules decide what each perso
 
 ## Lab Builder, Live Monitor and review
 - **Build a lab:** go to **Console → Labs → Open Lab Builder**. Add **Instructions**, **Questions** (open response, with points) and **Screenshot uploads**, in any order. The right side previews exactly what students see. **Save & Publish** makes it live.
+- **Import a PDF lab:** in the Lab Builder, drop a worksheet PDF on **Start from a PDF** (or click **📄 Import PDF**). It becomes blocks you can edit:
+  - the big title → lab title (`Lab 3D: …` sets the code to `LAB-3D`), and `Unit 3 - …` sets the category
+  - `Task 1:` / `Part A` lines → section headings
+  - `(5 points)` → the question's points
+  - `Answer:`, `Steps:`, `Explanation:` → a typed-answer box
+  - `Screenshot:` → a screenshot upload
+  - `Item: ___` or `Item: _X_` lines → one question each, sharing the prompt's points
+
+  It's a best guess, so check points and wording before **Save & Publish**. Pictures in the PDF aren't copied, and scanned PDFs (no selectable text) can't be read. The PDF is read in your browser and isn't uploaded.
 - **Lock / unlock:** tick **Locked** on any block to hide it until you're ready. Unlock it in the builder or with one click in the Live Monitor; students see it within 15 seconds.
 - **Live Monitor:** go to **Console → Live Monitor**, or **Monitor** next to any lab. Every student shows their status, progress and last activity, refreshing every 5 seconds.
 - **Watch one student:** click their card to see their lab exactly as they have it: answers, screenshots, or, for uploaded HTML labs, the lab itself replayed with their progress. **Live progress** updates every 5 seconds; **Submitted version** shows what they turned in. Grade and unlock resubmission from the same screen.
