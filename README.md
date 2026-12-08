@@ -120,6 +120,8 @@ Click **👁 View as student** in the Console (or **gear → View as student**).
 You can click through labs, type answers and try uploads, but nothing is saved, submitted or bought. A striped bar at the top reminds you; click **Exit Student View** to return. It only affects that browser tab, and opening any CISO page ends it automatically.
 
 ## Password rules
+Every password box has a **SHOW / HIDE** button: click once to see what you typed, click again to hide it. The Console's password fields are hidden by default too, in case your screen is visible to the class.
+
 When anyone chooses their own password (first login or **gear → Change password**), it must have:
 - at least 10 characters
 - an uppercase letter, a lowercase letter, a number and a special character

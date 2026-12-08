@@ -693,6 +693,52 @@
       : (a, b) => (a.sort_order ?? 1e9) - (b.sort_order ?? 1e9) || byName(a, b));
   }
 
+  /* ---------------- SHOW / HIDE PASSWORD TOGGLE ----------------
+     Every password box gets a button that toggles (click on, click off) between
+     hidden and visible. New boxes in pop-ups are picked up automatically.    */
+  function addPasswordToggle(input){
+    if (input.dataset.pwt) return;
+    input.dataset.pwt = '1';
+    const wrap = document.createElement('span');
+    wrap.className = 'pw-wrap';
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'pw-eye';
+    const paint = () => {
+      const shown = input.type === 'text';
+      btn.textContent = shown ? 'HIDE' : 'SHOW';
+      btn.setAttribute('aria-pressed', shown ? 'true' : 'false');
+      btn.setAttribute('aria-label', shown ? 'Hide password' : 'Show password');
+      btn.title = shown ? 'Hide password' : 'Show password';
+      wrap.classList.toggle('shown', shown);
+    };
+    btn.addEventListener('mousedown', e => e.preventDefault());          // keep the cursor in the box
+    btn.addEventListener('click', () => {
+      const len = input.value.length;
+      const start = input.selectionStart ?? len, end = input.selectionEnd ?? len, focused = document.activeElement === input;
+      input.type = input.type === 'password' ? 'text' : 'password';
+      paint();
+      // the browser moves the cursor when the type changes; put it back where it was
+      const restore = () => { input.focus(); try { input.setSelectionRange(start, end); } catch(e){} };
+      if (focused){ restore(); requestAnimationFrame(restore); }
+    });
+    wrap.appendChild(btn);
+    paint();
+  }
+  function enhancePasswords(root = document){
+    root.querySelectorAll('input[type="password"]:not([data-pwt]), input[data-password]:not([data-pwt])').forEach(addPasswordToggle);
+  }
+  if (typeof MutationObserver !== 'undefined'){
+    const startObs = () => {
+      enhancePasswords();
+      new MutationObserver(muts => { for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1){
+        if (n.matches && n.matches('input[type="password"], input[data-password]')) addPasswordToggle(n); else enhancePasswords(n);
+      } }).observe(document.body, { childList: true, subtree: true });
+    };
+    document.body ? startObs() : document.addEventListener('DOMContentLoaded', startObs);
+  }
+
   /* ---------------- PASSWORD POLICY ----------------
      Used wherever someone chooses their own password. The symbol set matches
      Supabase's "digits, lower and uppercase letters, symbols" requirement.    */

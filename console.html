@@ -75,7 +75,7 @@
         <div class="form-grid">
           <div><label class="lbl">USERNAME</label><input class="inp" id="nu" placeholder="jsmith" autocapitalize="none"></div>
           <div><label class="lbl">DISPLAY NAME</label><input class="inp" id="nd" placeholder="J. Smith"></div>
-          <div><label class="lbl">TEMP PASSWORD</label><input class="inp" id="np" placeholder="min 6 chars"></div>
+          <div><label class="lbl">TEMP PASSWORD</label><input class="inp" id="np" type="password" autocomplete="new-password" placeholder="min 6 chars"></div>
           <div><label class="lbl">ROLE</label><select class="inp" id="nr"><option value="analyst">Analyst (student)</option><option value="ciso">CISO</option></select></div>
           <div><button class="btn green" id="create">CREATE</button></div>
         </div>
@@ -84,7 +84,7 @@
             Same first name twice? The second gets a last-name initial (e.g. <b>jordans</b>). "Last, First" also works.</p>
           <textarea class="inp" id="bulk" placeholder="Jordan Smith&#10;Alex Lee&#10;Maya Brown"></textarea>
           <div class="form-grid" style="margin-top:6px">
-            <div><label class="lbl">STARTING PASSWORD (REMEMBERED ON THIS COMPUTER)</label><input class="inp" id="bulkPw" autocomplete="off" placeholder="type it once"></div>
+            <div><label class="lbl">STARTING PASSWORD (REMEMBERED ON THIS COMPUTER)</label><input class="inp" id="bulkPw" type="password" autocomplete="new-password" placeholder="type it once"></div>
             <div><button class="btn green" id="bulkGo">CREATE ALL</button></div>
           </div>
           <span id="bulkMsg" class="note"></span>
@@ -189,7 +189,7 @@
       };
       $('[data-reset]', tr).onclick = () => {
         const m = modal(`<h3>RESET PASSWORD</h3><p class="note">New password for <b>${esc(r.username)}</b>:</p>
-          <input class="inp" id="pw" value="${Math.random().toString(36).slice(2, 8)}">
+          <input class="inp" id="pw" type="password" autocomplete="new-password" value="${Math.random().toString(36).slice(2, 8)}">
           <p class="err" id="pe"></p>
           <div class="modal-actions"><button class="btn ghost" data-close>CANCEL</button><button class="btn green" id="go">RESET</button></div>`);
         $('#go', m.el).onclick = async () => {
