@@ -32,6 +32,7 @@
           <h3>POST AN ANNOUNCEMENT</h3>
           <label class="lbl">TITLE</label><input class="inp" id="at" placeholder="e.g. Quiz on Friday">
           <label class="lbl">MESSAGE</label><textarea class="inp" id="ab" placeholder="Supports **bold**, lists, links…"></textarea>
+          <div id="toBox" hidden><label class="lbl">SEND TO</label><select class="inp" id="to"></select></div>
           <button class="btn green" id="go" style="margin-top:10px">POST</button>
         </div>
         <div class="ann-list" id="list"><p class="loading">LOADING</p></div>
@@ -52,7 +53,10 @@
   const seenBefore = Core.store.get('soc.annSeen.' + me.id) || '';
 
   async function load(){
-    const rows = must(await sb.from('announcements').select('*').order('created_at', { ascending: false }));
+    const CID = Core.classId, multi = (Core.classes || []).length > 0;
+    let q = sb.from('announcements').select('*');
+    if (isCiso && CID && CID !== 'all') q = q.or(`class_id.is.null,class_id.eq.${CID}`);   // CISO viewing one class
+    const rows = must(await q.order('created_at', { ascending: false }));
     $('sub').textContent = `// ${rows.length} ANNOUNCEMENT${rows.length === 1 ? '' : 'S'}`;
     $('list').innerHTML = rows.map(a => `
       <article class="ann frame sm ${a.created_at > seenBefore ? 'new' : ''}" data-id="${a.id}">
@@ -60,6 +64,7 @@
           <span class="ann-date">${new Date(a.created_at).toLocaleDateString(undefined, { weekday:'short', month:'short', day:'numeric' })}
             · ${new Date(a.created_at).toLocaleTimeString([], { hour:'numeric', minute:'2-digit' })}</span>
           ${a.created_at > seenBefore ? '<span class="stamp new">NEW</span>' : ''}
+          ${multi && (isCiso || (Core.classes || []).length > 1) ? `<span class="class-tag">${a.class_id ? esc(Core.className(a.class_id)) : 'ALL CLASSES'}</span>` : ''}
           ${isCiso ? '<button class="btn sm red" data-del>DELETE</button>' : ''}
         </div>
         <h2>${esc(a.title)}</h2>
@@ -75,9 +80,17 @@
 
   if (isCiso){
     $('post').hidden = false;
+    const cls = Core.classes || [];
+    if (cls.length){
+      $('toBox').hidden = false;
+      $('to').innerHTML = '<option value="">ALL CLASSES</option>' + cls.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+      if (Core.classId && Core.classId !== 'all') $('to').value = Core.classId;
+    }
     $('go').onclick = async () => {
       const title = $('at').value.trim(); if (!title) return toast('TITLE NEEDED', 'Give the announcement a title.');
-      try { must(await sb.from('announcements').insert({ title, body: $('ab').value.trim() }));
+      const row = { title, body: $('ab').value.trim() };
+      if ($('to').value) row.class_id = $('to').value;
+      try { must(await sb.from('announcements').insert(row));
             $('at').value = ''; $('ab').value = ''; toast('POSTED', 'Students will see it now.'); load(); }
       catch(e){ toast('ERROR', e.message); }
     };

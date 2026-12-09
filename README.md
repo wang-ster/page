@@ -27,7 +27,8 @@ In **SQL Editor → New query**, run each of these files in order (paste all of 
 6. `supabase/update-first-login.sql`: new students choose their own password the first time they log in.
 7. `supabase/update-character-late.sql`: the Late (L) mark on the Character Chart.
 8. `supabase/update-avatars.sql`: profile pictures.
-9. `supabase/intel-news.sql`: the Intel news feed. The database fetches cybersecurity news every 30 minutes.
+9. `supabase/update-classes.sql`: multiple classes. Your current students are moved into a class called "My Class" (rename it in the Console).
+10. `supabase/intel-news.sql`: the Intel news feed. The database fetches cybersecurity news every 30 minutes.
    Then run this as its own query to fetch the first batch now: `select public.intel_refresh();`
 
 ### 2c. Password rules on the server
@@ -98,6 +99,22 @@ The anon key is designed to be public. The database rules decide what each perso
 - **Gradebook → View work** opens the same view for that submission.
 
 Students can paste a screenshot (**Ctrl+V**), drag it in, or choose a file. Screenshots are private: only that student and you can see them.
+
+## Multiple classes (CISO)
+
+Console → Operators → **CLASSES**: add, rename or delete classes, and add students to one. A student can be in more than one class. The single and bulk create forms put new students straight into the class you pick.
+
+The **class switcher** in the top bar chooses which class you're working with, everywhere:
+
+- **Operators, Gradebook, Requisitions, Live Monitor**: show only that class (or ALL CLASSES).
+- **Character Chart**: always one class at a time. Grades and points are kept per class, so a student in two classes has a separate grade in each.
+- **Class order**: each class has its own order (EDIT CLASS ORDER).
+- **Chat**: each class has its own channel, with its own open/closed switch and slow mode. Blocked words apply to every class.
+- **Announcements**: post to all classes or to one.
+- **Labs**: Console → Labs → FOR CLASSES (or the Lab Builder's checkboxes) picks which classes see a lab. A lab with no classes picked is for everyone.
+- **Student View**: previews the class picked in the switcher.
+
+Students in more than one class get the switcher too, for chat and their Character Chart.
 
 ## Class Chat
 Everyone in the class can talk on the **Chat** page (bottom bar). A red number shows unread messages.

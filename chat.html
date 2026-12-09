@@ -50,7 +50,9 @@
 
 <script>
 (async () => {
-  const me = await Core.init('CHAT');
+  const me = await Core.init('CHAT', { singleClass: true });
+  const CID = Core.classId;                           // this class's channel (null = classes not set up)
+  const CNAME = CID ? Core.className(CID) : '';
   const { sb, esc, must, toast, confirmBox, modal } = Core;
   const $ = s => document.getElementById(s);
   const isCiso = me.role === 'ciso';
@@ -63,7 +65,13 @@
 
   async function load(){
     settings = must(await sb.from('chat_settings').select('*').eq('id', 1).maybeSingle()) || settings;
-    const rows = must(await sb.from('chat_messages').select('*').order('created_at', { ascending: false }).limit(150));
+    if (CID){                                          // open/closed and slow mode are per class
+      const cl = must(await sb.from('classes').select('chat_enabled,chat_slow').eq('id', CID).maybeSingle());
+      if (cl) settings = { ...settings, enabled: cl.chat_enabled, slow_seconds: cl.chat_slow };
+    }
+    let mq = sb.from('chat_messages').select('*');
+    if (CID) mq = mq.eq('class_id', CID);
+    const rows = must(await mq.order('created_at', { ascending: false }).limit(150));
     msgs = rows.reverse().filter(m => isCiso || !m.deleted);   // the database already hides deleted ones from students
     const force = Date.now() - avAt > 30000; if (force) avAt = Date.now();   // pick up new pictures every 30 s
     await Core.loadAvatars(msgs.map(m => m.user_id), force);
@@ -74,7 +82,7 @@
 
   function render(){
     // header + moderation controls
-    $('sub').textContent = `// ${settings.enabled ? 'OPEN' : 'CLOSED'}${settings.slow_seconds ? ` · SLOW MODE ${settings.slow_seconds}S` : ''}`;
+    $('sub').textContent = `// ${CNAME ? CNAME.toUpperCase() + ' · ' : ''}${settings.enabled ? 'OPEN' : 'CLOSED'}${settings.slow_seconds ? ` · SLOW MODE ${settings.slow_seconds}S` : ''}`;
     if (isCiso){
       $('mod').hidden = false;
       $('openBtn').textContent = settings.enabled ? '🔓 OPEN · CLICK TO CLOSE' : '🔒 CLOSED · CLICK TO OPEN';
@@ -119,7 +127,7 @@
     e.preventDefault();
     const body = $('msg').value.trim(); if (!body || $('send').disabled) return;
     $('send').disabled = true;
-    const { error } = await sb.rpc('chat_send', { p_body: body });
+    const { error } = await sb.rpc('chat_send', CID ? { p_body: body, p_class: CID } : { p_body: body });
     $('send').disabled = false;
     if (error){ toast('NOT SENT', error.message.replace(/^.*?: /, '')); return; }
     $('msg').value = ''; $('count').textContent = '0/500'; $('msg').focus();
@@ -129,7 +137,15 @@
   $('log').addEventListener('scroll', () => { if (nearBottom()) $('jump').hidden = true; });
 
   /* ---------- CISO moderation ---------- */
-  const saveSettings = async patch => { try { must(await sb.from('chat_settings').update(patch).eq('id', 1)); await load(); } catch(e){ toast('ERROR', e.message); } };
+  const saveSettings = async patch => {
+    try {
+      if (CID && ('enabled' in patch || 'slow_seconds' in patch)){
+        const cp = {}; if ('enabled' in patch) cp.chat_enabled = patch.enabled; if ('slow_seconds' in patch) cp.chat_slow = patch.slow_seconds;
+        must(await sb.from('classes').update(cp).eq('id', CID));
+      } else must(await sb.from('chat_settings').update(patch).eq('id', 1));
+      await load();
+    } catch(e){ toast('ERROR', e.message); }
+  };
   if (isCiso){
     $('openBtn').onclick = () => saveSettings({ enabled: !settings.enabled });
     $('slow').onchange = e => saveSettings({ slow_seconds: +e.target.value });
@@ -156,8 +172,9 @@
       });
     };
     $('clearBtn').onclick = async () => {
-      if (!await confirmBox('CLEAR CHAT', 'Hide every message from students? You can still see (and restore) them.', 'CLEAR', true)) return;
-      try { must(await sb.from('chat_messages').update({ deleted: true }).eq('deleted', false)); await load(); toast('CHAT CLEARED'); }
+      if (!await confirmBox('CLEAR CHAT', `Hide every message${CNAME ? ' in ' + CNAME : ''} from students? You can still see (and restore) them.`, 'CLEAR', true)) return;
+      try { let cq = sb.from('chat_messages').update({ deleted: true }).eq('deleted', false); if (CID) cq = cq.eq('class_id', CID);
+            must(await cq); await load(); toast('CHAT CLEARED', CNAME); }
       catch(e){ toast('ERROR', e.message); }
     };
   }

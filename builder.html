@@ -53,6 +53,7 @@
               <div><label class="lbl">THREAT (1–3)</label><select class="inp" id="threat"><option>1</option><option>2</option><option>3</option></select></div>
               <div><label class="lbl">XP</label><input class="inp" type="number" min="0" id="xp"></div>
               <div class="span2"><label class="lbl">ONE-LINE DESCRIPTION</label><input class="inp" id="desc"></div>
+              <div class="span2" id="clsBox" hidden><label class="lbl">FOR CLASSES <span class="hint">(none ticked = all classes)</span></label><div class="filters" id="clsPick"></div></div>
             </div>
           </div>
           <div id="blocks"></div>
@@ -153,6 +154,14 @@
     const tas = document.querySelectorAll('.bk textarea'); tas[tas.length - 1]?.focus();
   });
 
+  // class checkboxes (new labs default to the class picked in the top bar)
+  if (Core.classes && Core.classes.length){
+    const cur = labId ? new Set(must(await sb.from('lab_classes').select('class_id').eq('lab_id', labId)).map(x => x.class_id))
+                      : new Set(Core.classId && Core.classId !== 'all' ? [Core.classId] : []);
+    $('clsBox').hidden = false;
+    $('clsPick').innerHTML = Core.classes.map(c => `<label class="chk" style="margin:0 10px 0 0"><input type="checkbox" value="${c.id}" ${cur.has(c.id) ? 'checked' : ''}> ${esc(c.name)}</label>`).join('');
+  }
+
   async function save(publish){
     readMeta();
     if (!lab.code || !lab.title) return toast('MISSING INFO', 'Give the lab a code and a title.');
@@ -162,6 +171,12 @@
     try {
       if (labId) must(await sb.from('labs').update(row).eq('id', labId));
       else { labId = must(await sb.from('labs').insert(row).select('id').single()).id; history.replaceState(null, '', `builder.html?id=${labId}`); }
+      // which classes see this lab (nothing ticked = every class)
+      if (Core.classes){
+        const want = [...document.querySelectorAll('#clsPick input:checked')].map(i => i.value);
+        must(await sb.from('lab_classes').delete().eq('lab_id', labId));
+        if (want.length) must(await sb.from('lab_classes').insert(want.map(c => ({ lab_id: labId, class_id: c }))));
+      }
       lab.published = row.published; fillMeta();
       toast(publish ? 'LAB PUBLISHED' : 'SAVED', publish ? 'Students can open it now.' : (lab.published ? 'Changes are live.' : 'Draft saved. Students can\'t see it yet.'));
     } catch(e){ toast('SAVE FAILED', e.message); }

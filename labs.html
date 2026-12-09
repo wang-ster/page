@@ -49,6 +49,17 @@
     .select('id,code,title,category,threat,xp,description,published,created_at')
     .order('created_at', { ascending: true }));
   if (Core.preview) for (let i = labs.length - 1; i >= 0; i--) if (!labs[i].published) labs.splice(i, 1);   // students never see drafts
+  // which classes each lab is for (no rows = every class)
+  const LC = {};
+  if (Core.classes && Core.classes.length && (me.role === 'ciso' || Core.preview)){
+    const lcr = (await sb.from('lab_classes').select('lab_id,class_id')).data || [];
+    lcr.forEach(r => (LC[r.lab_id] = LC[r.lab_id] || []).push(r.class_id));
+    const cid = Core.classId;
+    if (Core.preview && cid && cid !== 'all')                       // Student View shows only this class's labs
+      for (let i = labs.length - 1; i >= 0; i--) if (LC[labs[i].id] && !LC[labs[i].id].includes(cid)) labs.splice(i, 1);
+  }
+  const forTag = l => me.role !== 'ciso' || Core.preview || !Core.classes || !Core.classes.length ? ''
+    : `<span class="class-tag">${LC[l.id] ? LC[l.id].map(c => esc(Core.className(c))).join(' · ') : 'ALL CLASSES'}</span>`;
   const mine = Core.preview ? [] : must(await sb.from('completions')
     .select('lab_id,score,max_score,grade,feedback,graded_at,submitted_at,unlocked').eq('user_id', me.id));
   const done = Object.fromEntries(mine.map(c => [c.lab_id, c]));
@@ -95,6 +106,7 @@
           <span class="pips">THREAT <i>${pips}</i></span>
           <span class="xp">+${l.xp} XP</span>
         </div>
+        ${forTag(l)}
         ${grade}
         <a class="btn ${c ? 'ghost' : ''}" href="lab.html?id=${encodeURIComponent(l.id)}">${c ? (c.unlocked ? 'RESUBMIT' : 'VIEW') : 'LAUNCH'} ▶</a>
       </article>`;

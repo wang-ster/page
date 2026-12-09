@@ -49,7 +49,10 @@
 
 <script>
 (async () => {
-  await Core.init('CHARACTER', { ciso: true });
+  await Core.init('CHARACTER', { ciso: true, singleClass: true });
+  const CID = Core.classId;                                   // the class being graded (null = classes not set up)
+  const withClass = o => CID ? { ...o, class_id: CID } : o;
+  const CNAME = CID ? Core.className(CID) : '';
   const { sb, esc, must, toast, modal, confirmBox } = Core;
   const $ = s => document.getElementById(s);
   const localDay = (d = new Date()) => d.toLocaleDateString('en-CA');      // YYYY-MM-DD in your time zone
@@ -78,20 +81,23 @@
 
   /* ---------- load ---------- */
   async function loadStatic(){
-    students = Core.sortStudents(must(await sb.from('profiles').select('id,username,display_name,sort_order').eq('role', 'analyst')), sortMode);
+    const all = must(await sb.from('profiles').select('id,username,display_name,sort_order').eq('role', 'analyst'));
+    students = Core.inClassOrder(all, await Core.classMembers(CID), sortMode);
     await Core.loadAvatars(students.map(s => s.id), true);
     factors = must(await sb.from('character_factors').select('*').eq('active', true).order('sort'));
     rules = must(await sb.from('character_settings').select('*').eq('id', 1).maybeSingle()) || rules;
   }
   async function loadDay(){
-    events = must(await sb.from('character_events').select('*').eq('day', day).order('created_at'));
-    days = Object.fromEntries(must(await sb.from('character_days').select('*').eq('day', day)).map(d => [d.user_id, d]));
+    let qe = sb.from('character_events').select('*').eq('day', day), qd = sb.from('character_days').select('*').eq('day', day);
+    if (CID){ qe = qe.eq('class_id', CID); qd = qd.eq('class_id', CID); }
+    events = must(await qe.order('created_at'));
+    days = Object.fromEntries(must(await qd).map(d => [d.user_id, d]));
   }
 
   /* ---------- render ---------- */
   function render(){
     const isToday = day === localDay();
-    $('sub').textContent = `// ${isToday ? 'TODAY · ' : ''}${new Date(day + 'T12:00').toLocaleDateString(undefined, { weekday:'long', month:'short', day:'numeric', year:'numeric' }).toUpperCase()}`;
+    $('sub').textContent = `// ${CNAME ? CNAME.toUpperCase() + ' · ' : ''}${isToday ? 'TODAY · ' : ''}${new Date(day + 'T12:00').toLocaleDateString(undefined, { weekday:'long', month:'short', day:'numeric', year:'numeric' }).toUpperCase()}`;
     $('rules').innerHTML = `Everyone starts at <b>S</b> with 0 points. <b>${fmtPts(rules.e_at)}</b> or more → <b>E</b> · <b>${fmtPts(rules.u_at)}</b> or less → <b>U</b>. Absences (<b>A</b>, <b>A/x</b>) and manual overrides replace the points grade. <b>L</b> (late) caps the grade at <b>S/L</b> (or <b>U/L</b>).`;
     const counts = newCounts();
     students.forEach(s => counts[gradeOf(s.id)]++);
@@ -119,13 +125,13 @@
           <button class="btn sm ghost" data-log>LOG</button>
         </div>
       </article>`;
-    }).join('') || `<p class="note">${students.length ? 'No students match.' : 'No students yet. Add them in Console → Operators.'}</p>`;
+    }).join('') || `<p class="note">${students.length ? 'No students match.' : (CID ? 'No students in this class yet. Add them in Console → Operators.' : 'No students yet. Add them in Console → Operators.')}</p>`;
     wire();
   }
 
   /* ---------- actions ---------- */
   async function setDay(id, patch){
-    const row = { ...(days[id] || { user_id: id, day }), ...patch, user_id: id, day };
+    const row = withClass({ ...(days[id] || { user_id: id, day }), ...patch, user_id: id, day });
     must(await sb.from('character_days').upsert(row));
     days[id] = row;
   }
@@ -135,7 +141,7 @@
       card.querySelectorAll('[data-f]').forEach(b => b.onclick = async () => {
         const f = factors.find(x => x.id === b.dataset.f);
         try {
-          const row = must(await sb.from('character_events').insert({ user_id: id, day, label: f.label, points: f.points }).select().single());
+          const row = must(await sb.from('character_events').insert(withClass({ user_id: id, day, label: f.label, points: f.points })).select().single());
           events.push(row); render();
           const c = document.querySelector(`.cc[data-id="${id}"]`);        // quick flash instead of a pop-up
           if (c){ c.classList.add(f.points > 0 ? 'flash-pos' : 'flash-neg'); c.querySelector('.cc-score').textContent += ` · LAST: ${fmtPts(f.points)} ${f.label.toUpperCase()}`; }
@@ -199,7 +205,7 @@
   $('sumBtn').onclick = () => {
     const rows = summaryRows();
     const counts = newCounts(); rows.forEach(r => counts[r.grade]++);
-    const m = modal(`<h3>CHARACTER CHART · ${day}</h3>
+    const m = modal(`<h3>CHARACTER CHART${CNAME ? ' · ' + esc(CNAME.toUpperCase()) : ''} · ${day}</h3>
       <div class="cc-tally" style="margin-bottom:12px">${Object.entries(counts).map(([g, n]) => `<span class="cc-chip ${gradeClass(g)}">${g} <b>${n}</b></span>`).join('')}</div>
       <div class="tbl-wrap"><table class="data"><tr><th>STUDENT</th><th>GRADE</th><th>POINTS</th><th>WHY</th></tr>
       ${rows.map(r => `<tr><td>${esc(r.name)}</td><td><span class="cc-chip ${gradeClass(r.grade)}"><b>${r.grade}</b></span></td>
@@ -219,13 +225,13 @@
       const csv = [['Date','Student','Username','Grade','Points','Marks','Note'], ...rows.map(r => [day, r.name, r.username, r.grade, r.points, r.marks, r.note])]
         .map(r => r.map(cell).join(',')).join('\r\n');
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `character-chart-${day}.csv`; a.click();
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `character-chart-${CNAME ? CNAME.replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '-' : ''}${day}.csv`; a.click();
     };
     m.el.querySelector('#print').onclick = () => {
       const w = window.open('', '_blank');
       w.document.write(`<title>Character Chart ${day}</title><style>body{font:14px Arial;margin:24px}table{border-collapse:collapse;width:100%}
         td,th{border:1px solid #999;padding:6px 8px;text-align:left}th{background:#eee}</style>
-        <h2>Character Chart · ${day}</h2><p>${Object.entries(counts).map(([g, n]) => `${g}: ${n}`).join(' &nbsp; ')}</p>
+        <h2>Character Chart${CNAME ? ' · ' + esc(CNAME) : ''} · ${day}</h2><p>${Object.entries(counts).map(([g, n]) => `${g}: ${n}`).join(' &nbsp; ')}</p>
         <table><tr><th>Student</th><th>Grade</th><th>Points</th><th>Marks / note</th></tr>
         ${rows.map(r => `<tr><td>${esc(r.name)}</td><td><b>${r.grade}</b></td><td>${fmtPts(r.points)}</td><td>${esc([r.marks, r.note].filter(Boolean).join(' · '))}</td></tr>`).join('')}</table>`);
       w.document.close(); w.focus(); w.print();

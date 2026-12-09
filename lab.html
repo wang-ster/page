@@ -45,6 +45,10 @@
   let { data: lab } = await sb.from('labs').select('*').eq('id', id).maybeSingle();
   const PV = Core.preview;                                   // CISO Student View: nothing is saved
   if (!lab || (PV && !lab.published)){ $('title').textContent = PV && lab ? 'DRAFT: STUDENTS CAN\'T SEE THIS LAB YET' : 'LAB NOT FOUND'; return; }
+  if (PV && Core.classId && Core.classId !== 'all'){          // Student View: is this lab assigned to the previewed class?
+    const lc = ((await sb.from('lab_classes').select('class_id').eq('lab_id', id)).data || []).map(r => r.class_id);
+    if (lc.length && !lc.includes(Core.classId)){ $('title').textContent = `NOT ASSIGNED TO ${Core.className(Core.classId).toUpperCase()}`; return; }
+  }
   const built = lab.kind === 'built';
   document.title = `${lab.code} · ${lab.title}`;
   $('code').textContent = lab.code + (lab.published ? '' : ' · DRAFT');

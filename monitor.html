@@ -51,7 +51,7 @@
     return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.round(s/60)}m ago` : s < 86400 ? `${Math.round(s/3600)}h ago` : `${Math.round(s/86400)}d ago`; };
 
   const labs = must(await sb.from('labs').select('id,code,title,kind,published').order('created_at'));
-  const students = Core.sortStudents(must(await sb.from('profiles').select('id,username,display_name,sort_order').eq('role', 'analyst')));
+  const students = Core.inClassOrder(must(await sb.from('profiles').select('id,username,display_name,sort_order').eq('role', 'analyst')), await Core.classMembers());
   await Core.loadAvatars(students.map(s => s.id), true);
   let labId = params.get('lab') || (labs[0] && labs[0].id);
   $('labSel').innerHTML = labs.map(l => `<option value="${l.id}" ${l.id === labId ? 'selected' : ''}>${esc(l.code)} · ${esc(l.title)}${l.published ? '' : ' (draft)'}</option>`).join('');
@@ -61,7 +61,7 @@
   let lab = null;
   async function load(){
     lab = must(await sb.from('labs').select('id,code,title,kind,content').eq('id', labId).single());
-    $('sub').textContent = `// ${lab.code} · ${lab.title.toUpperCase()}`;
+    $('sub').textContent = `// ${lab.code} · ${lab.title.toUpperCase()}${Core.classId && Core.classId !== 'all' ? ' · ' + Core.className(Core.classId).toUpperCase() : ''}`;
     $('editLink').hidden = lab.kind !== 'built'; $('editLink').href = `builder.html?id=${lab.id}`;
     renderLocks(); await refresh();
   }

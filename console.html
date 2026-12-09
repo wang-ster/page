@@ -66,10 +66,38 @@
 
   /* ================= OPERATORS ================= */
   async operators(){
-    const roster = must(await sb.rpc('roster'));
+    const fullRoster = must(await sb.rpc('roster'));
+    // classes: who is in which class, and the class currently picked in the top bar
+    const CLS = Core.classes, cid = Core.classId, single = CLS && cid && cid !== 'all';
+    const membership = CLS ? must(await sb.from('class_members').select('class_id,user_id,sort_order')) : [];
+    const classesOf = id => membership.filter(m => m.user_id === id).map(m => m.class_id);
+    const inThis = single ? new Map(membership.filter(m => m.class_id === cid).map(m => [m.user_id, m.sort_order])) : null;
+    const roster = single
+      ? [...fullRoster.filter(r => r.role !== 'analyst'), ...Core.inClassOrder(fullRoster.filter(r => r.role === 'analyst'), inThis)]
+      : fullRoster;
     const analysts = roster.filter(r => r.role === 'analyst');
     await Core.loadAvatars(roster.map(r => r.id), true);
+    const classSelect = id => CLS && CLS.length ? `<div><label class="lbl">CLASS</label><select class="inp" id="${id}">
+        ${CLS.map(c => `<option value="${c.id}" ${c.id === (single ? cid : CLS[0].id) ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
+        <option value="">(no class)</option></select></div>` : '';
+    const addToClass = async (classId, ids) => {
+      if (!CLS || !classId || !ids.length) return;
+      const { data: cur } = await sb.from('class_members').select('user_id,sort_order').eq('class_id', classId);
+      const start = Math.max(0, ...(cur || []).map(m => m.sort_order || 0));
+      must(await sb.from('class_members').upsert(ids.map((u, i) => ({ class_id: classId, user_id: u, sort_order: start + i + 1 }))));
+    };
     body.innerHTML = `
+      ${CLS ? `<div class="panel-box">
+        <h3>CLASSES</h3>
+        <p class="hint" style="margin-bottom:8px">Pick a class in the top bar to work with just that class everywhere (this list, Character Chart, Chat, Live Monitor, Gradebook…).</p>
+        <div class="class-list">${CLS.map(c => `<div class="class-row ${c.id === cid ? 'on' : ''}" data-cls="${c.id}">
+            <b class="grow">${esc(c.name)}</b><span class="muted">${membership.filter(m => m.class_id === c.id).length} students</span>
+            <button class="btn sm ghost" data-open>VIEW</button><button class="btn sm ghost" data-rename>RENAME</button><button class="btn sm red" data-delcls>DELETE</button></div>`).join('')
+          || '<p class="note">No classes yet.</p>'}</div>
+        <div class="form-grid" style="margin-top:8px"><div class="span2"><label class="lbl">NEW CLASS NAME</label><input class="inp" id="newCls" placeholder="e.g. Period 3 · Cyber 1"></div>
+          <div><button class="btn green" id="addCls">+ ADD CLASS</button></div>
+          ${single ? `<div><button class="btn" id="addMembers">+ ADD STUDENTS TO ${esc(Core.className(cid).toUpperCase())}</button></div>` : ''}</div>
+      </div>` : ''}
       <div class="panel-box">
         <h3>ISSUE NEW CREDENTIALS</h3>
         <div class="form-grid">
@@ -77,6 +105,7 @@
           <div><label class="lbl">DISPLAY NAME</label><input class="inp" id="nd" placeholder="J. Smith"></div>
           <div><label class="lbl">TEMP PASSWORD</label><input class="inp" id="np" type="password" autocomplete="new-password" placeholder="min 6 chars"></div>
           <div><label class="lbl">ROLE</label><select class="inp" id="nr"><option value="analyst">Analyst (student)</option><option value="ciso">CISO</option></select></div>
+          ${classSelect('nc')}
           <div><button class="btn green" id="create">CREATE</button></div>
         </div>
         <details open><summary>BULK CREATE: ONE STUDENT PER LINE (First Last)</summary>
@@ -85,18 +114,21 @@
           <textarea class="inp" id="bulk" placeholder="Jordan Smith&#10;Alex Lee&#10;Maya Brown"></textarea>
           <div class="form-grid" style="margin-top:6px">
             <div><label class="lbl">STARTING PASSWORD (REMEMBERED ON THIS COMPUTER)</label><input class="inp" id="bulkPw" type="password" autocomplete="new-password" placeholder="type it once"></div>
+            ${classSelect('bulkCls')}
             <div><button class="btn green" id="bulkGo">CREATE ALL</button></div>
           </div>
           <span id="bulkMsg" class="note"></span>
         </details>
       </div>
-      <div class="toolbar"><button class="btn" id="orderBtn">⇅ SET CLASS ORDER</button>
-        <span class="hint">Students appear in this order here, in the Character Chart and its summary, and in the Live Monitor.</span></div>
+      <div class="toolbar"><button class="btn" id="orderBtn">⇅ SET ${single ? esc(Core.className(cid).toUpperCase()) + ' ' : 'CLASS '}ORDER</button>
+        <span class="hint">${single ? `Showing ${analysts.length} students in <b>${esc(Core.className(cid))}</b>. ` : CLS ? 'Showing every student. ' : ''}Students appear in this order here, in the Character Chart and its summary, and in the Live Monitor.</span></div>
       <div class="tbl-wrap"><table class="data">
-        <tr><th>#</th><th>OPERATOR</th><th>ROLE</th><th>LEVEL</th><th>LABS</th><th>COINS</th><th>DIAMONDS</th><th>BONUS XP</th><th>BONUS COINS</th><th>ACTIONS</th></tr>
+        <tr><th>#</th><th>OPERATOR</th>${CLS ? '<th>CLASSES</th>' : ''}<th>ROLE</th><th>LEVEL</th><th>LABS</th><th>COINS</th><th>DIAMONDS</th><th>BONUS XP</th><th>BONUS COINS</th><th>ACTIONS</th></tr>
         ${roster.map(r => `<tr data-id="${r.id}">
           <td class="muted">${r.role === 'analyst' ? (analysts.findIndex(a => a.id === r.id) + 1) : ''}</td>
           <td><div class="who-cell">${Core.avatar(r.id, 34)}<div>${esc(r.display_name || r.username)}<br><span class="muted">${esc(r.username)}</span></div></div></td>
+          ${CLS ? `<td>${r.role === 'analyst' ? (classesOf(r.id).map(x => `<span class="cls-chip">${esc(Core.className(x))}</span>`).join('') || '<span class="cls-chip none">NO CLASS</span>')
+            + `<br><button class="btn sm ghost" data-cls-edit>CLASSES</button>${single ? ' <button class="btn sm ghost" data-cls-rm>REMOVE</button>' : ''}` : ''}</td>` : ''}
           <td>${r.id === me.id ? '<span class="stamp new">YOU · CISO</span>' : `<select class="inp tiny" data-role style="width:110px">
               ${['analyst','ciso','pending'].map(x => `<option ${x === r.role ? 'selected' : ''}>${x}</option>`).join('')}</select>`}</td>
           <td>LV.${r.level}<br><span class="muted">${r.xp} XP</span></td>
@@ -111,10 +143,49 @@
         </tr>`).join('')}
       </table></div>`;
 
-    $('#orderBtn').onclick = () => classOrder(analysts);
+    $('#orderBtn').onclick = () => {
+      if (CLS && !single) return toast('PICK A CLASS', 'Choose a class in the top bar first. Each class has its own order.');
+      classOrder(analysts, single ? cid : null);
+    };
+    if (CLS){
+      $('#addCls').onclick = () => run(async () => {
+        const name = $('#newCls').value.trim(); if (!name) throw new Error('Type a class name.');
+        must(await sb.from('classes').insert({ name, sort: CLS.length + 1 })); location.reload();
+      }, 'CLASS ADDED');
+      document.querySelectorAll('[data-cls]').forEach(row => {
+        const c = CLS.find(x => x.id === row.dataset.cls);
+        row.querySelector('[data-open]').onclick = () => Core.setClass(c.id);
+        row.querySelector('[data-rename]').onclick = () => {
+          const m = modal(`<h3>RENAME CLASS</h3><input class="inp" id="rn" value="${esc(c.name)}">
+            <div class="modal-actions"><button class="btn ghost" data-close>CANCEL</button><button class="btn green" id="go">SAVE</button></div>`);
+          m.el.querySelector('#go').onclick = () => run(async () => {
+            const name = m.el.querySelector('#rn').value.trim(); if (!name) throw new Error('Type a name.');
+            must(await sb.from('classes').update({ name }).eq('id', c.id)); location.reload();
+          }, 'RENAMED');
+        };
+        row.querySelector('[data-delcls]').onclick = async () => {
+          if (!await confirmBox('DELETE CLASS', `Delete "${c.name}"? Students stay (they just leave this class), but this class's Character Chart grades, chat messages and class-only announcements are deleted.`, 'DELETE', true)) return;
+          run(async () => { must(await sb.from('classes').delete().eq('id', c.id)); if (c.id === cid) Core.setClass('all'); else location.reload(); }, 'CLASS DELETED');
+        };
+      });
+      const am = $('#addMembers');
+      if (am) am.onclick = () => {
+        const others = Core.sortStudents(fullRoster.filter(r => r.role === 'analyst' && !inThis.has(r.id)), 'last');
+        const m = modal(`<h3>ADD STUDENTS TO ${esc(Core.className(cid).toUpperCase())}</h3>
+          <p class="note">Students can be in more than one class. Tick everyone to add.</p>
+          <div class="pick-list">${others.map(r => `<label><input type="checkbox" value="${r.id}">${Core.avatar(r.id, 22)}${esc(r.display_name || r.username)}
+            <span class="muted">${classesOf(r.id).map(x => esc(Core.className(x))).join(', ') || 'no class'}</span></label>`).join('') || '<p class="note">Every student is already in this class.</p>'}</div>
+          <div class="modal-actions"><button class="btn ghost" data-close>CANCEL</button><button class="btn green" id="go">ADD</button></div>`, { wide: true });
+        m.el.querySelector('#go').onclick = () => run(async () => {
+          const ids = [...m.el.querySelectorAll('input:checked')].map(i => i.value);
+          await addToClass(cid, ids); m.close(); show();
+        }, 'STUDENTS ADDED');
+      };
+    }
     $('#create').onclick = () => run(async () => {
       const id = must(await sb.rpc('ciso_create_user', { p_username: $('#nu').value, p_password: $('#np').value, p_display: $('#nd').value, p_role: $('#nr').value }));
       try { await sb.from('profiles').update({ must_change_pw: true }).eq('id', id); } catch(e){}
+      if ($('#nr').value === 'analyst' && $('#nc')) await addToClass($('#nc').value, [id]);
       show();
     }, 'OPERATOR CREATED');
     // the starting password lives only in this browser, never in the public site code
@@ -149,7 +220,8 @@
       // new students must pick their own password on first login; append them to the class order
       if (newIds.length){
         try { await sb.from('profiles').update({ must_change_pw: true }).in('id', newIds); } catch(e){}
-        try { await sb.rpc('ciso_set_order', { p_ids: [...analysts.map(a => a.id), ...newIds] }); } catch(e){}
+        if (CLS && $('#bulkCls')) { try { await addToClass($('#bulkCls').value, newIds); } catch(e){} }
+        else { try { await sb.rpc('ciso_set_order', { p_ids: [...analysts.map(a => a.id), ...newIds] }); } catch(e){} }
       }
       await show();
       const okList = results.filter(r => r.ok);
@@ -182,6 +254,25 @@
         must(await sb.from('profiles').update({ bonus_xp: +$('[data-bxp]', tr).value || 0, bonus_coins: +$('[data-bco]', tr).value || 0 }).eq('id', id));
         show();
       }, 'SAVED');
+      const ce = $('[data-cls-edit]', tr);
+      if (ce) ce.onclick = () => {
+        const mine = new Set(classesOf(id));
+        const m = modal(`<h3>${esc(r.display_name || r.username)} · CLASSES</h3>
+          <div class="pick-list">${CLS.map(c => `<label><input type="checkbox" value="${c.id}" ${mine.has(c.id) ? 'checked' : ''}>${esc(c.name)}</label>`).join('')}</div>
+          <div class="modal-actions"><button class="btn ghost" data-close>CANCEL</button><button class="btn green" id="go">SAVE</button></div>`);
+        m.el.querySelector('#go').onclick = () => run(async () => {
+          const want = new Set([...m.el.querySelectorAll('input:checked')].map(i => i.value));
+          const drop = [...mine].filter(x => !want.has(x)), add = [...want].filter(x => !mine.has(x));
+          for (const x of drop) must(await sb.from('class_members').delete().eq('class_id', x).eq('user_id', id));
+          for (const x of add) await addToClass(x, [id]);
+          m.close(); show();
+        }, 'CLASSES UPDATED');
+      };
+      const crm = $('[data-cls-rm]', tr);
+      if (crm) crm.onclick = async () => {
+        if (!await confirmBox('REMOVE FROM CLASS', `Take ${r.display_name || r.username} out of ${Core.className(cid)}? Their account and work stay.`, 'REMOVE', true)) return;
+        run(async () => { must(await sb.from('class_members').delete().eq('class_id', cid).eq('user_id', id)); show(); }, 'REMOVED FROM CLASS');
+      };
       const rmav = $('[data-rmav]', tr);
       if (rmav) rmav.onclick = async () => {
         if (!await confirmBox('REMOVE PICTURE', `Remove ${r.display_name || r.username}'s profile picture? They can choose a new one.`, 'REMOVE', true)) return;
@@ -210,6 +301,9 @@
   /* ================= LABS ================= */
   async labs(){
     const labs = must(await sb.from('labs').select('id,code,title,category,threat,xp,description,published,created_at,kind').order('created_at'));
+    const CLS = Core.classes;
+    const labCls = CLS ? must(await sb.from('lab_classes').select('lab_id,class_id')) : [];
+    const clsOf = id => labCls.filter(x => x.lab_id === id).map(x => x.class_id);
     const nextCode = 'LAB-' + String(labs.length + 1).padStart(2, '0');
     const cats = [...new Set([...Object.keys(Core.cfg.categoryIcons), ...labs.map(l => l.category)])];
     body.innerHTML = `
@@ -226,10 +320,11 @@
           <button class="btn ghost" id="starter">IMPORT STARTER LABS</button></div>
       </div>
       <div class="tbl-wrap"><table class="data">
-        <tr><th>CODE</th><th>TITLE</th><th>CATEGORY</th><th>XP</th><th>STATUS</th><th>ACTIONS</th></tr>
+        <tr><th>CODE</th><th>TITLE</th><th>CATEGORY</th>${CLS ? '<th>FOR CLASSES</th>' : ''}<th>XP</th><th>STATUS</th><th>ACTIONS</th></tr>
         ${labs.map(l => `<tr data-id="${l.id}">
           <td>${esc(l.code)}<br><span class="stamp ${l.kind === 'built' ? 'fulfilled' : 'draft'}">${l.kind === 'built' ? 'BUILDER' : 'HTML'}</span></td><td>${esc(l.title)}<br><span class="muted">${esc(l.description)}</span></td>
-          <td>${esc(l.category)}</td><td>${l.xp}</td>
+          <td>${esc(l.category)}</td>${CLS ? `<td>${clsOf(l.id).map(x => `<span class="cls-chip">${esc(Core.className(x))}</span>`).join('') || '<span class="cls-chip none">ALL CLASSES</span>'}
+            <br><button class="btn sm ghost" data-labcls>CHANGE</button></td>` : ''}<td>${l.xp}</td>
           <td><button class="btn sm ${l.published ? 'green' : 'ghost'}" data-pub>${l.published ? 'LIVE' : 'DRAFT'}</button></td>
           <td><div class="actions"><a class="btn sm ghost" href="lab.html?id=${l.id}">OPEN</a><a class="btn sm ghost" href="monitor.html?lab=${l.id}">MONITOR</a>${l.kind === 'built' ? `<a class="btn sm" href="builder.html?id=${l.id}">EDIT</a>` : '<button class="btn sm" data-edit>EDIT</button>'}<button class="btn sm red" data-del>DELETE</button></div></td>
         </tr>`).join('') || '<tr><td colspan="6" class="muted">No labs yet.</td></tr>'}
@@ -255,6 +350,20 @@
     });
     $$('tr[data-id]').forEach(tr => {
       const l = labs.find(x => x.id === tr.dataset.id);
+      const lc = $('[data-labcls]', tr);
+      if (lc) lc.onclick = () => {
+        const cur = new Set(clsOf(l.id));
+        const m = modal(`<h3>${esc(l.code)} · WHICH CLASSES?</h3>
+          <p class="note">Tick the classes that should see this lab. Leave every box empty to show it to <b>all classes</b>.</p>
+          <div class="pick-list">${CLS.map(c => `<label><input type="checkbox" value="${c.id}" ${cur.has(c.id) ? 'checked' : ''}>${esc(c.name)}</label>`).join('')}</div>
+          <div class="modal-actions"><button class="btn ghost" data-close>CANCEL</button><button class="btn green" id="go">SAVE</button></div>`);
+        m.el.querySelector('#go').onclick = () => run(async () => {
+          const want = [...m.el.querySelectorAll('input:checked')].map(i => i.value);
+          must(await sb.from('lab_classes').delete().eq('lab_id', l.id));
+          if (want.length) must(await sb.from('lab_classes').insert(want.map(c => ({ lab_id: l.id, class_id: c }))));
+          m.close(); show();
+        }, 'LAB CLASSES SAVED');
+      };
       $('[data-pub]', tr).onclick = () => run(async () => { must(await sb.from('labs').update({ published: !l.published }).eq('id', l.id)); show(); },
         l.published ? 'LAB HIDDEN' : 'LAB PUBLISHED');
       $('[data-del]', tr).onclick = async () => {
@@ -285,14 +394,16 @@
     if (labFilter) q = q.eq('lab_id', labFilter);
     if (filter === 'ungraded') q = q.is('graded_at', null);
     if (filter === 'graded') q = q.not('graded_at', 'is', null);
-    const rows = must(await q);
+    let rows = must(await q);
+    const gMembers = await Core.classMembers();
+    if (gMembers) rows = rows.filter(r => gMembers.has(r.user_id));
     await Core.loadAvatars(rows.map(r => r.user_id));
     body.innerHTML = `
       <div class="toolbar">
         <select class="inp" id="fl" style="max-width:320px"><option value="">All labs</option>
           ${labs.map(l => `<option value="${l.id}" ${l.id === labFilter ? 'selected' : ''}>${esc(l.code)} · ${esc(l.title)}</option>`).join('')}</select>
         <div class="filters">${['ungraded','graded','all'].map(f => `<button class="fchip ${f === filter ? 'on' : ''}" data-f="${f}">${f.toUpperCase()}</button>`).join('')}</div>
-        <span class="summary"><b>${rows.length}</b> SUBMISSIONS</span>
+        <span class="summary"><b>${rows.length}</b> SUBMISSIONS${gMembers ? ' · ' + esc(Core.className(Core.classId).toUpperCase()) : ''}</span>
       </div>
       <div class="tbl-wrap"><table class="data">
         <tr><th>OPERATOR</th><th>LAB</th><th>SUBMITTED</th><th>AUTO SCORE</th><th>GRADE</th><th>FEEDBACK</th><th>ACTIONS</th></tr>
@@ -334,7 +445,9 @@
 
   /* ================= REQUISITIONS ================= */
   async reqs(){
-    const rows = must(await sb.from('requisitions').select('*, profiles(username,display_name)').order('created_at', { ascending: false }).limit(200));
+    let rows = must(await sb.from('requisitions').select('*, profiles(username,display_name)').order('created_at', { ascending: false }).limit(200));
+    const rMembers = await Core.classMembers();
+    if (rMembers) rows = rows.filter(r => rMembers.has(r.user_id));
     await Core.loadAvatars(rows.map(r => r.user_id));
     rows.sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1));
     body.innerHTML = `<p class="note">Pending tickets hold the student's coins/diamonds. <b>Fulfill</b> when you hand over the reward; <b>deny</b> refunds them.</p>
@@ -493,7 +606,7 @@
       <details><summary>ALL SAVED DATA</summary><pre class="raw">${esc(JSON.stringify(parsed, null, 2))}</pre></details>`;
   }
   /* ---------- class order editor: drag, A–Z, or paste your gradebook's list ---------- */
-  function classOrder(list){
+  function classOrder(list, classId){
     let order = list.map(r => ({ id: r.id, name: r.display_name || r.username, username: r.username }));
     const last = n => { const p = n.trim().split(/\s+/); return (p.length > 1 ? p[p.length - 1] + ' ' + p.slice(0, -1).join(' ') : n).toLowerCase(); };
     const m = modal(`<h3>CLASS ORDER</h3>
@@ -541,7 +654,9 @@
       m.el.querySelector('#pasteMsg').textContent = `${placed.length} matched` + (missing.length ? ` · not found: ${missing.join(', ')}` : '') + (left.length ? ` · ${left.length} student${left.length === 1 ? '' : 's'} not in your list ${left.length === 1 ? 'was' : 'were'} put at the end` : '');
     };
     m.el.querySelector('#saveOrder').onclick = () => run(async () => {
-      must(await sb.rpc('ciso_set_order', { p_ids: order.map(o => o.id) })); m.close(); show();
+      if (classId) must(await sb.rpc('ciso_set_class_order', { p_class: classId, p_ids: order.map(o => o.id) }));
+      else must(await sb.rpc('ciso_set_order', { p_ids: order.map(o => o.id) }));
+      m.close(); show();
     }, 'CLASS ORDER SAVED');
     draw();
   }

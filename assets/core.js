@@ -100,11 +100,52 @@
            coins: 0, diamonds: 0, cleared: 0 };
     return ME;
   }
+  /* ---------------- CLASSES ----------------
+     CLASSES: classes this person can see (CISO: all; student: their own), or null if
+     classes aren't set up yet (then everything works as one class, like before).
+     CLASS_ID: the class the pages should show: an id, or 'all' (CISO only, on pages
+     that can show every class). Pages that need one class pass { singleClass: true }. */
+  let CLASSES = null, CLASS_ID = null, SINGLE = false;
+  const classKey = () => 'soc.class.' + REAL.id;
+  async function loadClasses(single){
+    SINGLE = !!single;
+    try {
+      const { data, error } = await sb.from('classes').select('*').order('sort').order('created_at');
+      CLASSES = error ? null : (data || []);
+    } catch(e){ CLASSES = null; }
+    if (!CLASSES || !CLASSES.length){ CLASS_ID = null; return; }
+    const saved = store.get(classKey()), has = id => CLASSES.some(c => c.id === id);
+    const canAll = REAL.role === 'ciso' && !PREVIEW && !SINGLE;
+    CLASS_ID = saved === 'all' ? (canAll ? 'all' : CLASSES[0].id) : has(saved) ? saved : (canAll ? 'all' : CLASSES[0].id);
+  }
+  function setClass(id){ store.set(classKey(), id); location.reload(); }
+  const className = id => (CLASSES || []).find(c => c.id === id)?.name || '';
+  // members of a class: Map userId → sort_order (null map when classes aren't set up or 'all')
+  async function classMembers(classId = CLASS_ID){
+    if (!CLASSES || !classId || classId === 'all') return null;
+    const { data } = await sb.from('class_members').select('user_id,sort_order').eq('class_id', classId);
+    return new Map((data || []).map(m => [m.user_id, m.sort_order]));
+  }
+  // keep only students in the class and use that class's order
+  function inClassOrder(list, members, mode = 'class'){
+    if (!members) return sortStudents(list, mode);
+    const out = list.filter(s => members.has(s.id)).map(s => ({ ...s, sort_order: members.get(s.id) }));
+    return sortStudents(out, mode);
+  }
+  function classSwitcher(){
+    if (!CLASSES || !CLASSES.length) return '';
+    const isCiso = REAL.role === 'ciso' && !PREVIEW;
+    if (!isCiso && CLASSES.length < 2) return `<span class="class-tag">${esc(className(CLASS_ID))}</span>`;
+    const opts = (isCiso && !SINGLE ? [['all', 'ALL CLASSES']] : []).concat(CLASSES.map(c => [c.id, c.name]));
+    return `<select class="class-switch" id="classSwitch" title="Switch class">${opts.map(([v, l]) =>
+      `<option value="${v}" ${v === CLASS_ID ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  }
+
   function previewBar(){
     if (!PREVIEW || document.getElementById('previewBar')) return;
     document.documentElement.classList.add('previewing');
     const b = document.createElement('div'); b.id = 'previewBar';
-    b.innerHTML = `<span>👁 STUDENT VIEW</span><em>You're seeing exactly what a new student sees. Nothing you do here is saved or submitted.</em>
+    b.innerHTML = `<span>👁 STUDENT VIEW${CLASS_ID && CLASS_ID !== 'all' ? ' · ' + esc(className(CLASS_ID).toUpperCase()) : ''}</span><em>You're seeing exactly what a new student${CLASS_ID ? ' in this class' : ''} sees. Nothing you do here is saved or submitted.</em>
       <button class="btn sm" id="pvExit">EXIT STUDENT VIEW</button>`;
     document.body.appendChild(b);
     b.querySelector('#pvExit').onclick = () => setPreview(false);
@@ -158,7 +199,7 @@
       <button class="avatar" id="whoBtn" title="Change profile picture">${AV[p.id] ? avatar(p.id, 48) : icon('analyst')}</button>
       <div class="player">
         <div class="player-name"><span class="lv">LV.${p.level}</span><span class="rank">${esc(p.rank)}</span>
-          <span class="callsign">// ${esc(p.display_name || p.username)}</span>${p.role === 'ciso' ? '<span class="role-tag">CISO</span>' : ''}</div>
+          <span class="callsign">// ${esc(p.display_name || p.username)}</span>${p.role === 'ciso' ? '<span class="role-tag">CISO</span>' : ''}${classSwitcher()}</div>
         <div class="bar"><i style="width:${(pct*100).toFixed(1)}%"></i><b>XP</b><span>${p.next_xp ? `${p.xp}/${p.next_xp}` : `${p.xp} MAX`}</span></div>
         <div class="bar alt"><i style="width:${p.total_labs ? Math.min(1, p.cleared/p.total_labs)*100 : 0}%"></i><b>LABS</b><span>${p.cleared}/${p.total_labs}</span></div>
       </div>
@@ -170,6 +211,7 @@
         <button class="icon-btn" id="mailBtn" aria-label="Announcements">${icon('envelope')}<span class="badge" data-ann hidden></span></button>
         <button class="icon-btn" id="setBtn" aria-label="Settings">${icon('gear')}</button>
       </div>`;
+    const cs = el.querySelector('#classSwitch'); if (cs) cs.onchange = e => setClass(e.target.value);
     el.querySelector('#whoBtn').onclick = () => window.AvatarEditor ? AvatarEditor.open() : showSettings();
     el.querySelector('#mailBtn').onclick = showAnnouncements;
     el.querySelector('#setBtn').onclick = showSettings;
@@ -846,6 +888,8 @@
     previewBar();
     await forcePasswordChange();
     await loadAvatars([REAL.id]);
+    await loadClasses(opts.singleClass);
+    if (PREVIEW && CLASS_ID) document.getElementById('previewBar')?.remove(), previewBar();
     renderHUD(); renderNav(active); annBadge(); if (active !== 'CHAT') chatBadge(); startIdleWatch();
     // show this user's own background (the login screen used whoever logged in last on this device)
     const mine = store.get(bgKey('bg')) || '{}', myImg = store.get(bgKey('bgimg')) || '';
@@ -857,6 +901,7 @@
 
   window.Core = {
     init, sb, api, must, configured, refreshMe, get me(){ return ME; }, get preview(){ return PREVIEW; }, get realMe(){ return REAL; }, setPreview,
+    get classes(){ return CLASSES; }, get classId(){ return CLASS_ID; }, setClass, className, classMembers, inClassOrder,
     hydrate, splash, showBackground, sortStudents, passwordRules, loadAvatars, avatar, setAvatar, avatarCache: AV, pixelArt: { PAL, ICONS }, markAnnouncementsSeen, icon, esc, modal, confirmBox, toast, store, showAnnouncements, cfg: CFG
   };
 })();
