@@ -36,6 +36,7 @@
     <div class="term" id="term"></div>
     <p class="err" id="err"></p>
     <p class="fine">Accounts are issued by your CISO.<br>Forgot your password? Ask your CISO to reset it.</p>
+    <p class="fine" id="getApp"><a href="https://github.com/wang-ster/page/releases/latest/download/SOC-Command-Setup.exe" style="color:var(--accent)">⬇ Download the Windows app</a></p>
   </form>
 </div>
 
@@ -46,6 +47,7 @@
   document.getElementById('title').textContent = C.siteTitle;
   if (Core.store.get('soc.still') === '1') document.documentElement.classList.add('still');
   hydrate(); Core.splash();
+  if (/SOCCommandApp/.test(navigator.userAgent) || !/Windows/.test(navigator.userAgent)) document.getElementById('getApp').remove();
   const err = document.getElementById('err'), term = document.getElementById('term'), go = document.getElementById('go');
 
   if (!sb){

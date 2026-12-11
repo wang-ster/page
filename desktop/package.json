@@ -1,0 +1,36 @@
+{
+  "name": "soc-command",
+  "productName": "SOC Command",
+  "version": "1.0.0",
+  "description": "SOC Command desktop app: Cyber Defense Training Center",
+  "author": "wang-ster",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "io.github.wangster.soccommand",
+    "productName": "SOC Command",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "build/icon.png"],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "SOC-Command-Setup.${ext}",
+      "shortcutName": "SOC Command",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
+}

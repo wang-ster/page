@@ -67,6 +67,15 @@ The anon key is designed to be public. The database rules decide what each perso
 
 ---
 
+## Windows app (everyone)
+SOC Command also comes as a real Windows program.
+- **Download:** the **⬇ Download the Windows app** link on the login page (only shown on Windows), or the newest release on the repo's **Releases** page. The direct link is `https://github.com/wang-ster/page/releases/latest/download/SOC-Command-Setup.exe`.
+- **Install:** run `SOC-Command-Setup.exe`. It installs for that user only (no admin password needed) and adds a desktop and Start menu shortcut.
+- **"Windows protected your PC":** the app isn't code-signed (that costs money), so Windows warns the first time. Click **More info → Run anyway**. On school-managed computers, IT may need to allow it.
+- **Updates:** the app shows the live site, so site and lab changes appear in it right away. You only need a new build to change the app itself (window, icon, menu).
+- **Keys:** Ctrl+H main menu, Ctrl+R reload, Alt+Left back, F11 full screen, Ctrl+plus/minus zoom. Press Alt to show the menu.
+- **Rebuilding:** edit anything in `desktop/` (bump `version` in `desktop/package.json` for a new release) and push. GitHub builds the installer automatically (Actions tab → *Build Windows app*, about 5 minutes) and posts it to Releases. You can also run it by hand from the Actions tab.
+
 ## Install as a desktop app (everyone)
 SOC Command can run in its own window with its own icon, like a game, instead of a browser tab.
 - **Chrome or Edge (Windows, Mac, Chromebook):** open the site, then click the **install icon** at the right end of the address bar (a monitor with a down arrow). Or use the **⋮ menu → Cast, save and share → Install page as app** (Edge: **⋯ → Apps → Install this site as an app**).

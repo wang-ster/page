@@ -1,0 +1,41 @@
+# Builds the SOC Command Windows installer and posts it on the Releases page.
+# Runs when anything in desktop/ changes, or by hand from the Actions tab.
+name: Build Windows app
+
+on:
+  push:
+    branches: [main]
+    paths: ['desktop/**', '.github/workflows/desktop-app.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run dist
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="desktop-v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/SOC-Command-Setup.exe --clobber
+          else
+            gh release create "$TAG" dist/SOC-Command-Setup.exe \
+              --title "SOC Command for Windows $VERSION" \
+              --notes "Download **SOC-Command-Setup.exe** below and run it. If Windows says it protected your PC, click **More info → Run anyway**." \
+              --latest
+          fi
