@@ -905,3 +905,8 @@
     hydrate, splash, showBackground, sortStudents, passwordRules, loadAvatars, avatar, setAvatar, avatarCache: AV, pixelArt: { PAL, ICONS }, markAnnouncementsSeen, icon, esc, modal, confirmBox, toast, store, showAnnouncements, cfg: CFG
   };
 })();
+
+/* Desktop app: register the service worker so the site can be installed as an app. */
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}

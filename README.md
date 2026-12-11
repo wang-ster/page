@@ -67,6 +67,14 @@ The anon key is designed to be public. The database rules decide what each perso
 
 ---
 
+## Install as a desktop app (everyone)
+SOC Command can run in its own window with its own icon, like a game, instead of a browser tab.
+- **Chrome or Edge (Windows, Mac, Chromebook):** open the site, then click the **install icon** at the right end of the address bar (a monitor with a down arrow). Or use the **⋮ menu → Cast, save and share → Install page as app** (Edge: **⋯ → Apps → Install this site as an app**).
+- It then appears in the Start menu / Applications / Dock and can be pinned to the taskbar. Right-click the taskbar icon for shortcuts to Mini-Labs, Chat and the Console.
+- To remove it: open the app, click **⋮** in its title bar → **Uninstall**.
+
+The app is the same live site, so updates you push to GitHub show up in it automatically, and logins and progress are shared with the browser version. It needs an internet connection.
+
 ## Everyday use (all in the Console)
 
 | Task | Where |
