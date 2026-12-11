@@ -43,7 +43,6 @@
     music:["....kkkkkk","....kbbbbk","....kbkkkk","....kbk...","....kbk...","....kbk...",".kkkkbk...","kbbbbbk...","kbcbbbk...","kbbbbbk...",".kkkkk...."],
     clock:["...kkkkkk...",".kkwwwwwwkk.",".kwwwwkwwwk.","kwwwwwkwwwwk","kwwwwwkwwwwk","kwwwwwkkkkwk","kwwwwwwwwwwk","kwwwwwwwwwwk",".kwwwwwwwwk.",".kkwwwwwwkk.","...kkkkkk..."],
     chat:[".kkkkkkkkkkkk.","kcccccccccccck","kcSSSSSSSSSSck","kcccccccccccck","kcSSSSSSScccck","kcccccccccccck",".kkkcckkkkkkk.","...kck........","...kk........."],
-    python:["....kkkkk...","...keeeeek..","..kewkeeeEk.","..keeeeeeEk.","...kkkkeeEk.",".....keeEk..","...kkeeEk...","..keeeEk....",".keeEkk.....",".keEk...kk..",".keeEkkkeEk.","..kEEEEEEk.."],
     star:[".....k.....","....kgk....","....kgk....","kkkkgwgkkkk",".kggwgggGk.","..kgggggk..","...kgggk...","..kggkggk..",".kgk...kgk.",".kk.....kk."]
   };
   function pixelSVG(rows){
@@ -230,7 +229,7 @@
     const el = document.getElementById('nav'); if (!el) return;
     const items = [
       ['home','HOME','index.html'], ['terminal','LABS','labs.html'], ['medal','RANKS','milestones.html'],
-      ['chest','SHOP','shop.html'], ['radar','INTEL','intel.html'], ['envelope','ANNOUNCEMENTS','announcements.html'], ['chat','CHAT','chat.html'], ['python','PYTHON','python.html']
+      ['chest','SHOP','shop.html'], ['radar','INTEL','intel.html'], ['envelope','ANNOUNCEMENTS','announcements.html'], ['chat','CHAT','chat.html']
     ];
     if (ME && ME.role === 'ciso') items.push(['star','CHARACTER','character.html'], ['shield','CONSOLE','console.html']);
     el.style.gridTemplateColumns = `repeat(${items.length},1fr)`;

@@ -145,17 +145,6 @@ Everyone in the class can talk on the **Chat** page (bottom bar). A red number s
 - Hover any message to **Delete** it. Deleted messages vanish for students; you can still see and **Restore** them.
 - Your messages are outlined in amber with a CISO tag.
 
-## Python Lab (everyone)
-A place to write and run Python for fun: **Python** in the bottom bar, or the **Python Lab** card on the main menu.
-- It's real Python 3 ([Pyodide](https://pyodide.org)), running entirely in the browser. Nothing is sent to Supabase or any server, and nothing is graded.
-- **RUN** (or **Ctrl+Enter**) runs the editor; **STOP** ends a runaway loop. `input()` works: students type answers right in the console.
-- After a run, the **>>>** prompt works like Python's own shell, with the program's variables still there.
-- Errors highlight the line that caused them in red.
-- **EXAMPLES** has starter programs: guess the number, a Caesar cipher, a password checker, a hash cracker, a login-log analyzer, a matplotlib chart and ASCII art.
-- Code autosaves per student on that device. **DOWNLOAD** saves a `.py` file and **OPEN** loads one.
-- `numpy`, `pandas`, `matplotlib` and friends load automatically on first import (charts show in the console). `turtle`, `tkinter`, `pygame` and internet access aren't available.
-- The first visit downloads Python (about 10 MB); after that the browser has it cached.
-
 ## Student View (CISO)
 Click **👁 View as student** in the Console (or **gear → View as student**). The site switches to exactly what a brand-new student sees:
 - no Console or Character Chart
