@@ -123,9 +123,23 @@
     width:16ch; padding:0 2px; border-bottom:2px dashed transparent}
   .py-fname:hover,.py-fname:focus{border-bottom-color:var(--ide-border)}
   .py-mini{font-family:var(--font-head); font-size:8px; padding:4px 6px; color:var(--ide-muted); box-shadow:inset 0 0 0 2px #1d4a66}
+  .py-mini{white-space:nowrap; flex:none}
   .py-mini:hover{color:var(--ide-accent)}
-  #saved{transition:color .3s}
-  #saved.flash{color:var(--c-echo)}
+  #saved{transition:color .3s; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0}
+  #saved.ok{color:var(--c-echo)} #saved.bad{color:var(--c-err)} #saved.view{color:var(--amber)}
+  .py-projbtn{color:var(--ide-accent)}
+  .py-save{color:var(--c-echo) !important}
+  .py-fname[readonly]{color:var(--amber)}
+  .pj-tabs{display:flex; gap:6px; margin:-4px 0 12px}
+  .pj-acts{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px}
+  .pj-row{cursor:pointer}
+  .pj-row b{word-break:break-word}
+  .pj-row .pj-del{flex:none; font-family:var(--font-head); font-size:8px; color:var(--muted); padding:6px; margin:-4px -6px -4px 0}
+  .pj-row .pj-del:hover{color:var(--red)}
+  .pj-student{font-family:var(--font-head); font-size:9px; color:var(--accent); margin:16px 0 6px; display:flex; justify-content:space-between; gap:10px}
+  .pj-student span{color:var(--muted)}
+  .pj-none{color:var(--muted); font-size:18px; padding:2px 12px}
+  .pj-scroll{max-height:56vh; overflow:auto; padding-right:4px}
   .py-ed{flex:1; min-height:0; position:relative}
   .py-ed .CodeMirror, .py-ed textarea{position:absolute; inset:0; height:100%; width:100%}
 
@@ -247,9 +261,12 @@ try { var t = localStorage.getItem('soc.py.theme'); if (!/^(soc|dark|light|midni
       <div class="py-wrap" id="wrap">
         <div class="py-pane">
           <div class="py-bar">
-            <input class="py-fname" id="fname" value="main.py" spellcheck="false" title="File name (used when you download)">
+            <button class="py-mini py-projbtn" id="projBtn" title="Your saved projects">PROJECTS ▾</button>
+            <input class="py-fname" id="fname" value="main" spellcheck="false" maxlength="60" title="Project name (click to rename)">
             <span class="grow"></span>
-            <span id="saved">AUTOSAVED</span>
+            <span id="saved"></span>
+            <button class="py-mini py-save" id="saveProjBtn" hidden title="Save this code as a project">SAVE</button>
+            <button class="py-mini" id="exitView" hidden title="Go back to your own code">CLOSE</button>
             <button class="py-mini" id="fsDown" title="Smaller text">A−</button>
             <button class="py-mini" id="fsUp" title="Bigger text">A+</button>
           </div>
@@ -591,7 +608,8 @@ for y in range(-12, 13):
 
   /* ---------------------------------------------------------- editor */
   const KEY_RUN = () => runCode();
-  let cm, saveTimer;
+  let cm, saveTimer, cloudTimer;
+  let me = null, proj = null, viewing = null, cloud = false, loading = false;   // see "projects" below
   if (window.CodeMirror){
     cm = CodeMirror($('ed'), {
       mode: { name: 'python', version: 3 }, lineNumbers: true, indentUnit: 4, tabSize: 4, indentWithTabs: false,
@@ -599,7 +617,7 @@ for y in range(-12, 13):
       extraKeys: {
         'Ctrl-Enter': KEY_RUN, 'Cmd-Enter': KEY_RUN, 'Shift-Enter': KEY_RUN,
         'Ctrl-/': 'toggleComment', 'Cmd-/': 'toggleComment',
-        'Ctrl-S': () => flashSaved(), 'Cmd-S': () => flashSaved(),
+        'Ctrl-S': () => saveKey(), 'Cmd-S': () => saveKey(),
         Tab: c => c.somethingSelected() ? c.execCommand('indentMore') : c.replaceSelection('    '),
         'Shift-Tab': 'indentLess'
       }
@@ -609,12 +627,13 @@ for y in range(-12, 13):
     ta.spellcheck = false; ta.wrap = 'off'; $('ed').appendChild(ta);
     ta.addEventListener('keydown', e => {
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || e.shiftKey)){ e.preventDefault(); runCode(); }
-      else if (e.key === 'Tab'){ e.preventDefault(); ta.setRangeText('    ', ta.selectionStart, ta.selectionEnd, 'end'); save(); }
+      else if (e.key === 'Tab'){ e.preventDefault(); ta.setRangeText('    ', ta.selectionStart, ta.selectionEnd, 'end'); handlers.forEach(h => h()); }
+      else if (e.key === 's' && (e.ctrlKey || e.metaKey)){ e.preventDefault(); saveKey(); }
     });
     const handlers = [];
     ta.addEventListener('input', () => handlers.forEach(h => h()));
     cm = { getValue: () => ta.value, setValue: v => { ta.value = v; }, on: (_, h) => handlers.push(h), refresh(){},
-           focus: () => ta.focus(), addLineClass(){}, removeLineClass(){}, lineCount: () => 1, eachLine(){}, setCursor(){}, scrollIntoView(){} };
+           focus: () => ta.focus(), setOption: (k, v) => { if (k === 'readOnly') ta.readOnly = !!v; }, clearHistory(){}, addLineClass(){}, removeLineClass(){}, lineCount: () => 1, eachLine(){}, setCursor(){}, scrollIntoView(){} };
   }
 
   /* --------------------------------------------------------- console */
@@ -738,7 +757,7 @@ for y in range(-12, 13):
     shellBuf = ''; ps.textContent = '>>>'; replIn.value = '';
     const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     if (out.childNodes.length) print('sys', '\n');
-    print('sys', `▶ ${$('fname').value || 'main.py'}  ${t}\n`);
+    print('sys', `▶ ${$('fname').value || 'main'}.py  ${t}\n`);
     con.scrollTop = con.scrollHeight;
     start('run', code);
   }
@@ -803,7 +822,7 @@ for y in range(-12, 13):
     (out.querySelector('.py-stdin') || replIn).focus();
   };
   $('saveBtn').onclick = () => {
-    let name = ($('fname').value || 'main.py').trim().replace(/[^\w.\- ]+/g, '_');
+    let name = ($('fname').value || 'main').trim().replace(/[^\w.\- ]+/g, '_');
     if (!/\.py$/i.test(name)) name += '.py';
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([cm.getValue()], { type: 'text/x-python' }));
@@ -814,32 +833,28 @@ for y in range(-12, 13):
     const f = $('fileIn').files[0]; $('fileIn').value = '';
     if (!f) return;
     if (f.size > 1_000_000) return toast('FILE TOO BIG', 'Pick a .py file under 1 MB.');
-    if (!(await okToReplace())) return;
-    cm.setValue(await f.text()); $('fname').value = f.name; save();
+    if (!(await leaveDraft())) return;
+    loadDraft(await f.text(), f.name.replace(/\.(py|txt)$/i, '').slice(0, 60));
   };
   const sel = $('examples');
   sel.innerHTML += Object.keys(EXAMPLES).map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join('');
   sel.onchange = async () => {
     const k = sel.value; sel.value = '';
-    if (!k || !(await okToReplace())) return;
-    cm.setValue(EXAMPLES[k]);
-    $('fname').value = k === 'Blank file' ? 'main.py' : k.toLowerCase().replace(/\(.*?\)/g, '').trim().replace(/\W+/g, '_') + '.py';
-    save(); cm.focus();
+    if (!k || !(await leaveDraft())) return;
+    loadDraft(EXAMPLES[k], k === 'Blank file' ? 'main' : k.replace(/\s*\(.*?\)/g, ''));
+    cm.focus();
   };
-  async function okToReplace(){
-    const cur = cm.getValue().trim();
-    if (!cur || Object.values(EXAMPLES).some(v => v.trim() === cur)) return true;
-    return confirmBox('REPLACE YOUR CODE?', 'This replaces what is in the editor. Download it first if you want to keep it.', 'REPLACE', true);
-  }
   $('helpBtn').onclick = () => modal(`<div class="py-help"><h3>PYTHON LAB</h3>
-    <p class="note">Real Python 3, running entirely in your browser. Nothing you write is sent anywhere.</p>
+    <p class="note">Real Python 3, running entirely in your browser.</p>
     <h4>RUNNING CODE</h4><ul>
       <li><b>RUN</b> or <code>Ctrl+Enter</code> runs the editor. <b>STOP</b> ends a program that's stuck in a loop.</li>
       <li><code>input()</code> works: type your answer in the console and press Enter.</li>
       <li>After a run, type at the <code>&gt;&gt;&gt;</code> prompt to try things or inspect your variables. Up/Down recalls earlier lines.</li>
       <li>If there's an error, the line that caused it is highlighted in red.</li></ul>
     <h4>EDITOR</h4><ul>
-      <li>Your code autosaves on this device. <b>DOWNLOAD</b> keeps a copy as a <code>.py</code> file; <b>OPEN</b> loads one.</li>
+      <li><b>PROJECTS</b> keeps your saved programs. Press <b>SAVE</b> to turn your code into a project; after that every change saves automatically, and your projects follow you to any computer you log in on. Your CISO can see your projects.</li>
+      <li>Code that isn't in a project yet is kept on this computer only. Loading an example or opening a file replaces it.</li>
+      <li><b>DOWNLOAD</b> saves a copy as a <code>.py</code> file; <b>OPEN</b> loads one.</li>
       <li><code>Tab</code> indents, <code>Ctrl+/</code> comments out lines, <b>A− / A+</b> change the text size.</li>
       <li><b>THEME</b> switches the look, from the retro SOC style to a plain VS Code–style editor.</li></ul>
     <h4>LIBRARIES</h4><ul>
@@ -889,17 +904,271 @@ for y in range(-12, 13):
 
   spawn();                                   // start booting Python while the login check runs
 
-  /* --------------------------------------------- login + per-user autosave */
-  const me = await Core.init('PYTHON');
-  const codeKey = 'soc.py.code.' + me.id, nameKey = 'soc.py.name.' + me.id;
-  const savedCode = store.get(codeKey);
-  cm.setValue(savedCode !== null ? savedCode : EXAMPLES['Welcome']);
-  $('fname').value = store.get(nameKey) || 'main.py';
-  function save(){ store.set(codeKey, cm.getValue()); store.set(nameKey, $('fname').value); }
-  function flashSaved(){ save(); const s = $('saved'); s.classList.add('flash'); s.textContent = 'SAVED ✓'; setTimeout(() => { s.classList.remove('flash'); s.textContent = 'AUTOSAVED'; }, 900); }
-  cm.on('change', () => { clearErr(); clearTimeout(saveTimer); saveTimer = setTimeout(save, 400); });
-  $('fname').addEventListener('input', save);
-  addEventListener('beforeunload', save);
+  /* ------------------------------------------------------------------ projects
+     proj    = the open saved project ({ id, name, code, dirty }), or null for the
+               "draft": unsaved code kept in this browser only (examples, opened files).
+     viewing = CISO looking at a student's project (read-only), or null.
+     Saved projects live in Supabase (py_projects) and autosave about a second after
+     each change. A local backup covers the last second if the tab closes mid-save. */
+  me = await Core.init('PYTHON');
+  const sb = Core.sb;
+  const isCiso = me.role === 'ciso' && !Core.preview;
+  const K = { draft: 'soc.py.code.' + me.id, name: 'soc.py.name.' + me.id, last: 'soc.py.last.' + me.id, bak: id => 'soc.py.bak.' + id };
+  const unset = k => { try { localStorage.removeItem(k); } catch(e){} };
+  const isExample = code => !code.trim() || Object.values(EXAMPLES).some(v => v.trim() === code.trim());
+  const ago = t => {
+    const m = Math.round((Date.now() - Date.parse(t)) / 60000);
+    return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago'
+      : new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  };
+  const errText = (error, name) => error && error.code === '23505'
+    ? `You already have a project called "${name}".` : (error && error.message) || 'Something went wrong.';
+
+  function setEditor(code){ loading = true; cm.setValue(code); loading = false; clearErr(); cm.clearHistory(); }
+  function status(txt, cls = ''){ const st = $('saved'); st.textContent = txt; st.className = cls; st.title = txt; }
+  function renderBar(){
+    $('fname').value = viewing ? viewing.name : proj ? proj.name : (store.get(K.name) || 'main');
+    $('fname').readOnly = !!viewing;
+    $('saveProjBtn').hidden = !cloud || (!!proj && !viewing);
+    $('saveProjBtn').textContent = viewing ? 'SAVE A COPY' : 'SAVE';
+    $('exitView').hidden = !viewing;
+    cm.setOption('readOnly', !!viewing);
+    if (viewing) status(`${viewing.owner.toUpperCase()} · READ-ONLY`, 'view');
+    else if (proj) status(proj.dirty ? 'SAVING…' : 'SAVED ✓', proj.dirty ? '' : 'ok');
+    else status(cloud ? 'NOT SAVED · THIS DEVICE ONLY' : Core.preview ? 'STUDENT VIEW · NOT SAVED' : 'SAVED ON THIS DEVICE');
+  }
+
+  /* --- the draft (browser only) */
+  function saveDraft(){ if (!proj && !viewing){ store.set(K.draft, cm.getValue()); store.set(K.name, $('fname').value.trim() || 'main'); } }
+  async function leaveDraft(){                 // OK to overwrite the draft?
+    const draft = proj || viewing ? (store.get(K.draft) || '') : cm.getValue();
+    if (isExample(draft)) return true;
+    return confirmBox('REPLACE YOUR UNSAVED CODE?',
+      cloud ? 'Your code that isn\'t saved as a project will be replaced. Press CANCEL, then SAVE, if you want to keep it.'
+            : 'This replaces what is in the editor. Download it first if you want to keep it.', 'REPLACE', true);
+  }
+  async function openDraft(){
+    await pushSave(); proj = null; viewing = null; store.set(K.last, '');
+    const d = store.get(K.draft);
+    setEditor(d !== null ? d : EXAMPLES['Welcome']); renderBar();
+  }
+  async function loadDraft(code, name){
+    await pushSave(); proj = null; viewing = null; store.set(K.last, '');
+    store.set(K.draft, code); store.set(K.name, name || 'main');
+    setEditor(code); renderBar();
+  }
+
+  /* --- saved projects (Supabase) */
+  async function pushSave(){
+    clearTimeout(cloudTimer);
+    const p = proj;
+    if (!p || !p.dirty) return true;
+    const code = p.code; p.dirty = false;
+    const { error } = await sb.from('py_projects').update({ code }).eq('id', p.id);
+    if (error){
+      p.dirty = true;
+      if (proj === p) status('NOT SAVED · RETRYING…', 'bad');
+      cloudTimer = setTimeout(pushSave, 5000);
+      return false;
+    }
+    if (!p.dirty) unset(K.bak(p.id));
+    if (proj === p && !viewing) renderBar();
+    return true;
+  }
+  async function openProject(id, owner, quiet){
+    const { data, error } = await sb.from('py_projects').select('id,name,code,user_id,updated_at').eq('id', id).maybeSingle();
+    if (error || !data){ if (!quiet) toast("COULDN'T OPEN", error ? error.message : 'That project no longer exists.'); return false; }
+    if (data.user_id !== me.id){                // CISO looking at a student's work
+      await pushSave(); saveDraft();
+      viewing = { id: data.id, name: data.name, owner: owner || 'Student' };
+      setEditor(data.code); renderBar(); return true;
+    }
+    await pushSave(); saveDraft();
+    viewing = null;
+    proj = { id: data.id, name: data.name, code: data.code, dirty: false };
+    let bak = null; try { bak = JSON.parse(store.get(K.bak(id)) || 'null'); } catch(e){}
+    if (bak && bak.code !== data.code && bak.t > Date.parse(data.updated_at)){ proj.code = bak.code; proj.dirty = true; }
+    else unset(K.bak(id));
+    setEditor(proj.code); store.set(K.last, id); renderBar();
+    if (proj.dirty) pushSave();
+    return true;
+  }
+  async function exitView(){
+    viewing = null;
+    if (proj){ setEditor(proj.code); renderBar(); } else openDraft();
+  }
+  // a name box; act(name) does the work and returns an error message, or nothing when it worked
+  function namePrompt(title, okLabel, def, act){
+    const m = modal(`<h3>${esc(title)}</h3>
+      <label class="lbl">Project name</label><input class="inp" id="pjName" maxlength="60" value="${esc(def)}" autocomplete="off">
+      <p class="err" id="pjErr"></p>
+      <div class="modal-actions"><button class="btn ghost" data-close>CANCEL</button><button class="btn green" id="pjOk">${esc(okLabel)}</button></div>`);
+    const inp = m.el.querySelector('#pjName'), ok = m.el.querySelector('#pjOk');
+    inp.focus(); inp.select();
+    const go = async () => {
+      const name = inp.value.trim();
+      if (!name) return m.el.querySelector('#pjErr').textContent = 'Give it a name.';
+      ok.disabled = true;
+      const err = await act(name);
+      ok.disabled = false;
+      if (err) m.el.querySelector('#pjErr').textContent = err; else m.close();
+    };
+    ok.onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') go(); };
+  }
+  async function createProject(name, code){
+    const { data, error } = await sb.from('py_projects').insert({ name, code }).select('id,name,code,updated_at').single();
+    if (error) return errText(error, name);
+    await pushSave();
+    if (!proj && !viewing) store.set(K.draft, '');   // the draft now lives in the project
+    viewing = null;
+    proj = { id: data.id, name: data.name, code: data.code, dirty: false };
+    store.set(K.last, data.id); setEditor(data.code); renderBar();
+    toast('PROJECT SAVED', `"${data.name}" saves automatically from now on.`);
+  }
+  const saveAsPrompt = () => namePrompt('SAVE AS A PROJECT', 'SAVE',
+    viewing ? viewing.name : $('fname').value.trim() || 'My project', name => createProject(name, cm.getValue()));
+  const newPrompt = () => namePrompt('NEW PROJECT', 'CREATE', '', name => createProject(name, ''));
+  function saveKey(){
+    if (!me) return;
+    if (proj && !viewing){ pushSave(); status('SAVED ✓', 'ok'); }
+    else if (cloud && !viewing) saveAsPrompt();
+    else { saveDraft(); toast('SAVED', 'Saved on this device.'); }
+  }
+  async function deleteProject(p){
+    if (!(await confirmBox('DELETE PROJECT?', `"${p.name}" will be deleted for good.`, 'DELETE', true))) return false;
+    const { error } = await sb.from('py_projects').delete().eq('id', p.id);
+    if (error){ toast("COULDN'T DELETE", error.message); return false; }
+    unset(K.bak(p.id));
+    if (proj && proj.id === p.id){             // keep what's on screen as unsaved code, so nothing vanishes
+      clearTimeout(cloudTimer);
+      const code = viewing ? proj.code : cm.getValue(); proj = null;
+      store.set(K.draft, code); store.set(K.name, p.name); store.set(K.last, '');
+      if (!viewing){ setEditor(code); renderBar(); }
+    }
+    return true;
+  }
+
+  /* --- the PROJECTS window */
+  async function showProjects(tab = 'mine'){
+    if (!cloud){
+      return modal(`<h3>PROJECTS</h3><p class="note">${Core.preview
+        ? 'Saved projects are turned off in Student View, so nothing gets saved.'
+        : isCiso ? 'Saved projects aren\'t set up yet. In Supabase, open SQL Editor → New query, paste all of supabase/update-python-projects.sql and click Run. Then reload this page.'
+        : 'Saved projects aren\'t available right now. Your code is still kept on this computer.'}</p>`);
+    }
+    const m = modal(`<h3>PROJECTS</h3>
+      ${isCiso ? `<div class="pj-tabs"><button class="fchip" data-tab="mine">MY PROJECTS</button><button class="fchip" data-tab="class">STUDENT PROJECTS</button></div>` : ''}
+      <div id="pjBody"><p class="note">Loading…</p></div>`, { wide: isCiso });
+    const body = m.el.querySelector('#pjBody');
+    m.el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => draw(b.dataset.tab));
+    async function draw(t){
+      tab = t;
+      m.el.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+      body.innerHTML = '<p class="note">Loading…</p>';
+      if (t === 'mine') return drawMine();
+      return drawClass();
+    }
+    async function drawMine(){
+      const { data, error } = await sb.from('py_projects').select('id,name,updated_at').eq('user_id', me.id).order('updated_at', { ascending: false });
+      if (error){ body.innerHTML = `<p class="err">${esc(error.message)}</p>`; return; }
+      body.innerHTML = `<div class="pj-acts">
+          <button class="btn green sm" id="pjNew">+ NEW PROJECT</button>
+          <button class="btn ghost sm" id="pjSaveAs">${proj && !viewing ? 'SAVE A COPY' : 'SAVE CURRENT CODE'}</button>
+          ${proj || viewing ? '<button class="btn ghost sm" id="pjDraft">UNSAVED CODE</button>' : ''}
+        </div>
+        <p class="note">${data.length ? `${data.length} project${data.length === 1 ? '' : 's'}. Click one to open it. Changes save automatically.`
+          : 'No projects yet. Press SAVE CURRENT CODE to keep what\'s in the editor, or start a NEW PROJECT.'}</p>
+        <div class="modal-list pj-scroll">${data.map(p => `
+          <div class="op-row pj-row ${proj && proj.id === p.id ? 'on' : ''}" data-id="${p.id}" role="button" tabindex="0">
+            <b>${esc(p.name)}</b><span>${esc(ago(p.updated_at))}</span>
+            <button class="pj-del" data-del="${p.id}" title="Delete">✕</button>
+          </div>`).join('')}</div>`;
+      body.querySelector('#pjNew').onclick = () => { m.close(); newPrompt(); };
+      body.querySelector('#pjSaveAs').onclick = () => { m.close(); saveAsPrompt(); };
+      const dr = body.querySelector('#pjDraft'); if (dr) dr.onclick = () => { m.close(); openDraft(); };
+      body.querySelectorAll('.pj-row').forEach(r => {
+        const open = async () => { if (await openProject(r.dataset.id)) m.close(); };
+        r.onclick = e => { if (!e.target.closest('.pj-del')) open(); };
+        r.onkeydown = e => { if (e.key === 'Enter') open(); };
+      });
+      body.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+        const p = data.find(x => x.id === b.dataset.del);
+        if (await deleteProject(p)) drawMine();
+      });
+    }
+    async function drawClass(){
+      const [pr, st, members] = await Promise.all([
+        sb.from('py_projects').select('id,name,user_id,updated_at').neq('user_id', me.id).order('updated_at', { ascending: false }),
+        sb.from('profiles').select('id,username,display_name,role'),
+        Core.classMembers()
+      ]);
+      if (pr.error || st.error){ body.innerHTML = `<p class="err">${esc((pr.error || st.error).message)}</p>`; return; }
+      const students = Core.inClassOrder((st.data || []).filter(s => s.role === 'analyst'), members);
+      const byUser = {};
+      pr.data.forEach(p => (byUser[p.user_id] = byUser[p.user_id] || []).push(p));
+      const cls = Core.classId && Core.classId !== 'all' ? Core.className(Core.classId) : '';
+      const nm = s => s.display_name || s.username;
+      body.innerHTML = `<p class="note">${cls ? `Students in <b>${esc(cls)}</b> (switch classes in the top bar).` : 'Every student.'}
+          Click a project to open it read-only. You can run it, and SAVE A COPY keeps one for yourself.</p>
+        <input class="search" id="pjFind" placeholder="> find a student_" autocomplete="off" style="width:100%; margin-bottom:6px">
+        <div class="pj-scroll" id="pjList">${students.map(s => {
+          const list = byUser[s.id] || [];
+          return `<div class="pj-stu" data-name="${esc(nm(s).toLowerCase())} ${esc((s.username || '').toLowerCase())}">
+            <div class="pj-student">${esc(nm(s).toUpperCase())}<span>${list.length} project${list.length === 1 ? '' : 's'}</span></div>
+            ${list.length ? `<div class="modal-list">${list.map(p => `
+              <div class="op-row pj-row" data-id="${p.id}" data-owner="${esc(nm(s))}" role="button" tabindex="0">
+                <b>${esc(p.name)}</b><span>${esc(ago(p.updated_at))}</span></div>`).join('')}</div>`
+              : '<div class="pj-none">No projects yet</div>'}
+          </div>`; }).join('') || '<p class="note">No students yet.</p>'}</div>`;
+      body.querySelector('#pjFind').oninput = e => {
+        const q = e.target.value.trim().toLowerCase();
+        body.querySelectorAll('.pj-stu').forEach(d => d.hidden = !!q && !d.dataset.name.includes(q));
+      };
+      body.querySelectorAll('.pj-row').forEach(r => {
+        const open = async () => { if (await openProject(r.dataset.id, r.dataset.owner)) m.close(); };
+        r.onclick = open; r.onkeydown = e => { if (e.key === 'Enter') open(); };
+      });
+    }
+    draw(tab);
+  }
+
+  /* --- wiring */
+  $('projBtn').onclick = () => showProjects(viewing && isCiso ? 'class' : 'mine');
+  $('saveProjBtn').onclick = saveAsPrompt;
+  $('exitView').onclick = exitView;
+  $('fname').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape'){ renderBar(); e.target.blur(); } });
+  $('fname').addEventListener('change', async () => {
+    if (viewing) return;
+    const name = $('fname').value.trim().slice(0, 60);
+    if (!proj){ store.set(K.name, name || 'main'); renderBar(); return; }
+    if (!name || name === proj.name){ renderBar(); return; }
+    const { error } = await sb.from('py_projects').update({ name }).eq('id', proj.id);
+    if (error){ toast("COULDN'T RENAME", errText(error, name)); renderBar(); return; }
+    proj.name = name; renderBar();
+  });
+  cm.on('change', () => {
+    if (loading) return;
+    clearErr();
+    if (viewing) return;
+    if (proj){
+      proj.code = cm.getValue(); proj.dirty = true;
+      store.set(K.bak(proj.id), JSON.stringify({ code: proj.code, t: Date.now() }));
+      status('SAVING…');
+      clearTimeout(cloudTimer); cloudTimer = setTimeout(pushSave, 1200);
+    } else { clearTimeout(saveTimer); saveTimer = setTimeout(saveDraft, 400); }
+  });
+  addEventListener('beforeunload', saveDraft);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden'){ saveDraft(); pushSave(); } });
+
+  /* --- start: are saved projects set up? then reopen what was open last time */
+  if (!Core.preview){
+    let error = null;
+    try { ({ error } = await sb.from('py_projects').select('id', { head: true, count: 'exact' }).limit(1)); } catch(e){ error = e; }
+    cloud = !error;
+    if (error && isCiso) print('sys', 'Saved projects are off: run supabase/update-python-projects.sql in Supabase to turn them on (see PROJECTS).\n');
+  }
+  const last = store.get(K.last);
+  if (!(cloud && last && await openProject(last, null, true))) await openDraft();
   cm.refresh(); cm.focus();
 })();
 </script>
