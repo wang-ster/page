@@ -30,6 +30,7 @@ In **SQL Editor → New query**, run each of these files in order (paste all of 
 9. `supabase/update-classes.sql`: multiple classes. Your current students are moved into a class called "My Class" (rename it in the Console).
 10. `supabase/intel-news.sql`: the Intel news feed. The database fetches cybersecurity news every 30 minutes.
    Then run this as its own query to fetch the first batch now: `select public.intel_refresh();`
+11. `supabase/update-python-projects.sql`: saved projects in the Python Lab.
 
 ### 2c. Password rules on the server
 In **Authentication → Sign In / Providers → Email** (the password settings):
@@ -147,13 +148,15 @@ Everyone in the class can talk on the **Chat** page (bottom bar). A red number s
 
 ## Python Lab (everyone)
 A place to write and run Python for fun: **Python** in the bottom bar, or the **Python Lab** card on the main menu.
-- It's real Python 3 ([Pyodide](https://pyodide.org)), running entirely in the browser. Nothing is sent to Supabase or any server, and nothing is graded.
+- It's real Python 3 ([Pyodide](https://pyodide.org)), running entirely in the browser. Nothing is graded.
 - **RUN** (or **Ctrl+Enter**) runs the editor; **STOP** ends a runaway loop. `input()` works: students type answers right in the console.
 - After a run, the **>>>** prompt works like Python's own shell, with the program's variables still there.
 - Errors highlight the line that caused them in red.
 - **EXAMPLES** has starter programs: guess the number, a Caesar cipher, a password checker, a hash cracker, a login-log analyzer, a matplotlib chart and ASCII art.
 - **THEME** offers 7 looks: SOC Command (retro), Dark Modern and Light Modern (VS Code style), Midnight, Paper, Green Screen and High Contrast. The plain themes also hide the animated background and ticker. Each student's choice is saved on their device.
-- Code autosaves per student on that device. **DOWNLOAD** saves a `.py` file and **OPEN** loads one.
+- **PROJECTS:** students press **SAVE** to keep their code as a named project (up to 100 each). After that every change saves automatically to Supabase, so projects follow them to any computer. Click the project name to rename it. Code that isn't saved as a project stays in that browser only.
+- **You (CISO)** get a **STUDENT PROJECTS** tab under PROJECTS, filtered by the class in the top bar. Open any student's project read-only, run it, or **SAVE A COPY** for yourself. Students can't see each other's projects.
+- **DOWNLOAD** saves a `.py` file and **OPEN** loads one.
 - `numpy`, `pandas`, `matplotlib` and friends load automatically on first import (charts show in the console). `turtle`, `tkinter`, `pygame` and internet access aren't available.
 - The first visit downloads Python (about 10 MB); after that the browser has it cached.
 
