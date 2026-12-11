@@ -152,6 +152,7 @@ A place to write and run Python for fun: **Python** in the bottom bar, or the **
 - After a run, the **>>>** prompt works like Python's own shell, with the program's variables still there.
 - Errors highlight the line that caused them in red.
 - **EXAMPLES** has starter programs: guess the number, a Caesar cipher, a password checker, a hash cracker, a login-log analyzer, a matplotlib chart and ASCII art.
+- **THEME** offers 7 looks: SOC Command (retro), Dark Modern and Light Modern (VS Code style), Midnight, Paper, Green Screen and High Contrast. The plain themes also hide the animated background and ticker. Each student's choice is saved on their device.
 - Code autosaves per student on that device. **DOWNLOAD** saves a `.py` file and **OPEN** loads one.
 - `numpy`, `pandas`, `matplotlib` and friends load automatically on first import (charts show in the console). `turtle`, `tkinter`, `pygame` and internet access aren't available.
 - The first visit downloads Python (about 10 MB); after that the browser has it cached.
