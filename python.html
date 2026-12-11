@@ -24,74 +24,201 @@
 <script src="assets/core.js"></script>
 <script src="assets/avatar.js"></script>
 <style>
+  /* =====================================================================
+     THEMES. Each theme only sets variables; the rules further down use them.
+     "flat" themes (everything except SOC) also calm the site chrome:
+     no animated background, ticker, glow or pixel trim.
+     ===================================================================== */
+  body, [data-pytheme=soc]{
+    --ui-font:'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+    --code-font:Consolas, 'Cascadia Mono', 'SF Mono', Menlo, Monaco, 'Courier New', monospace;
+    /* SOC Command (the original retro look) */
+    --ide-font:var(--font-body); --ide-lh:1.05;
+    --ide-bg:#020a14; --ide-bar:#071a2c; --ide-border:#137a96; --ide-text:#e6f6ff; --ide-muted:#7fa3bf;
+    --ide-gutter:#030f1c; --ide-ln:#36607a; --ide-active:#0a2236; --ide-sel:#17476a; --ide-cursor:#39ff88;
+    --ide-accent:#3df0ff; --ide-errline:#4a1222; --ide-match:#39ff88;
+    --t-kw:#ff7ab6; --t-def:#b48cff; --t-builtin:#39ff88; --t-str:#ffb347; --t-num:#f6c945; --t-com:#4f7690;
+    --t-var:#9ff4ff; --t-op:#c9d6e8; --t-text:#e6f6ff;
+    --c-out:#e6f6ff; --c-err:#ff7d93; --c-echo:#39ff88; --c-cmd:#3df0ff; --c-sys:#4f7690;
+  }
+  [data-pytheme=dark]{
+    --pg-bg:#181818; --pg-panel:#1f1f1f; --pg-chrome:#181818; --pg-chrome-border:#2b2b2b; --pg-text:#e0e0e0; --pg-muted:#9d9d9d;
+    --btn-bg:#0078d4; --btn-text:#fff; --btn2-bg:#313131; --btn2-text:#cccccc; --btn2-border:#3c3c3c;
+    --ide-font:var(--code-font); --ide-lh:1.5;
+    --ide-bg:#1f1f1f; --ide-bar:#181818; --ide-border:#2b2b2b; --ide-text:#cccccc; --ide-muted:#9d9d9d;
+    --ide-gutter:#1f1f1f; --ide-ln:#6e7681; --ide-active:#282828; --ide-sel:#264f78; --ide-cursor:#aeafad;
+    --ide-accent:#0078d4; --ide-errline:#5a1d1d; --ide-match:#cccccc;
+    --t-kw:#569cd6; --t-def:#dcdcaa; --t-builtin:#4ec9b0; --t-str:#ce9178; --t-num:#b5cea8; --t-com:#6a9955;
+    --t-var:#9cdcfe; --t-op:#d4d4d4; --t-text:#9cdcfe;
+    --c-out:#cccccc; --c-err:#f48771; --c-echo:#4ec9b0; --c-cmd:#569cd6; --c-sys:#6e7681;
+  }
+  [data-pytheme=light]{
+    --pg-bg:#e8e8e8; --pg-panel:#f8f8f8; --pg-chrome:#2c2c2c; --pg-chrome-border:#2c2c2c; --pg-text:#1f1f1f; --pg-muted:#6b6b6b;
+    --btn-bg:#005fb8; --btn-text:#fff; --btn2-bg:#ffffff; --btn2-text:#3b3b3b; --btn2-border:#cecece;
+    --ide-font:var(--code-font); --ide-lh:1.5;
+    --ide-bg:#ffffff; --ide-bar:#f8f8f8; --ide-border:#e5e5e5; --ide-text:#3b3b3b; --ide-muted:#767676;
+    --ide-gutter:#ffffff; --ide-ln:#6e7681; --ide-active:#f5f5f5; --ide-sel:#add6ff; --ide-cursor:#000000;
+    --ide-accent:#005fb8; --ide-errline:#ffd7d7; --ide-match:#3b3b3b;
+    --t-kw:#0000ff; --t-def:#795e26; --t-builtin:#267f99; --t-str:#a31515; --t-num:#098658; --t-com:#008000;
+    --t-var:#001080; --t-op:#3b3b3b; --t-text:#001080;
+    --c-out:#3b3b3b; --c-err:#cd3131; --c-echo:#098658; --c-cmd:#0000ff; --c-sys:#8b8b8b;
+  }
+  [data-pytheme=midnight]{
+    --pg-bg:#191a21; --pg-panel:#21222c; --pg-chrome:#21222c; --pg-chrome-border:#191a21; --pg-text:#f8f8f2; --pg-muted:#9aa5ce;
+    --btn-bg:#bd93f9; --btn-text:#21222c; --btn2-bg:#343746; --btn2-text:#f8f8f2; --btn2-border:#44475a;
+    --ide-font:var(--code-font); --ide-lh:1.5;
+    --ide-bg:#282a36; --ide-bar:#21222c; --ide-border:#191a21; --ide-text:#f8f8f2; --ide-muted:#8b95c4;
+    --ide-gutter:#282a36; --ide-ln:#6272a4; --ide-active:#323443; --ide-sel:#44475a; --ide-cursor:#f8f8f2;
+    --ide-accent:#bd93f9; --ide-errline:#5c2232; --ide-match:#50fa7b;
+    --t-kw:#ff79c6; --t-def:#50fa7b; --t-builtin:#8be9fd; --t-str:#f1fa8c; --t-num:#bd93f9; --t-com:#6272a4;
+    --t-var:#f8f8f2; --t-op:#ff79c6; --t-text:#f8f8f2;
+    --c-out:#f8f8f2; --c-err:#ff5555; --c-echo:#50fa7b; --c-cmd:#bd93f9; --c-sys:#6272a4;
+  }
+  [data-pytheme=paper]{
+    --pg-bg:#eee8d5; --pg-panel:#f6f0dd; --pg-chrome:#073642; --pg-chrome-border:#073642; --pg-text:#073642; --pg-muted:#657b83;
+    --btn-bg:#268bd2; --btn-text:#fff; --btn2-bg:#fdf6e3; --btn2-text:#586e75; --btn2-border:#d6ceb5;
+    --ide-font:var(--code-font); --ide-lh:1.5;
+    --ide-bg:#fdf6e3; --ide-bar:#eee8d5; --ide-border:#ddd6c1; --ide-text:#586e75; --ide-muted:#839496;
+    --ide-gutter:#f6efdc; --ide-ln:#93a1a1; --ide-active:#f5eed9; --ide-sel:#e3dbc4; --ide-cursor:#586e75;
+    --ide-accent:#268bd2; --ide-errline:#f6d2cd; --ide-match:#dc322f;
+    --t-kw:#859900; --t-def:#268bd2; --t-builtin:#b58900; --t-str:#2aa198; --t-num:#d33682; --t-com:#93a1a1;
+    --t-var:#586e75; --t-op:#657b83; --t-text:#586e75;
+    --c-out:#586e75; --c-err:#dc322f; --c-echo:#859900; --c-cmd:#268bd2; --c-sys:#93a1a1;
+  }
+  [data-pytheme=green]{
+    --ui-font:var(--code-font);
+    --pg-bg:#000; --pg-panel:#030a04; --pg-chrome:#030a04; --pg-chrome-border:#124a1f; --pg-text:#33ff66; --pg-muted:#1fa443;
+    --btn-bg:#33ff66; --btn-text:#000; --btn2-bg:#000; --btn2-text:#33ff66; --btn2-border:#1f7a35;
+    --ide-font:var(--font-body); --ide-lh:1.1;
+    --ide-bg:#000; --ide-bar:#031005; --ide-border:#124a1f; --ide-text:#33ff66; --ide-muted:#1fa443;
+    --ide-gutter:#000; --ide-ln:#156b2c; --ide-active:#04170a; --ide-sel:#0e4a1e; --ide-cursor:#33ff66;
+    --ide-accent:#33ff66; --ide-errline:#3a0b0b; --ide-match:#b6ffc8;
+    --t-kw:#9dffb4; --t-def:#d6ffe0; --t-builtin:#7dffa0; --t-str:#b6ffc8; --t-num:#66ff8c; --t-com:#1d8a3b;
+    --t-var:#33ff66; --t-op:#33ff66; --t-text:#33ff66;
+    --c-out:#33ff66; --c-err:#ff5c5c; --c-echo:#b6ffc8; --c-cmd:#9dffb4; --c-sys:#1d8a3b;
+  }
+  [data-pytheme=contrast]{
+    --pg-bg:#000; --pg-panel:#000; --pg-chrome:#000; --pg-chrome-border:#6fc3df; --pg-text:#fff; --pg-muted:#e0e0e0;
+    --btn-bg:#ffd700; --btn-text:#000; --btn2-bg:#000; --btn2-text:#fff; --btn2-border:#6fc3df;
+    --ide-font:var(--code-font); --ide-lh:1.5;
+    --ide-bg:#000; --ide-bar:#000; --ide-border:#6fc3df; --ide-text:#fff; --ide-muted:#e0e0e0;
+    --ide-gutter:#000; --ide-ln:#e0e0e0; --ide-active:#0a1a22; --ide-sel:#264f78; --ide-cursor:#fff;
+    --ide-accent:#ffd700; --ide-errline:#6b0000; --ide-match:#ffd700;
+    --t-kw:#569cd6; --t-def:#ffd700; --t-builtin:#4ec9b0; --t-str:#ffa657; --t-num:#b5cea8; --t-com:#7ca668;
+    --t-var:#9cdcfe; --t-op:#fff; --t-text:#fff;
+    --c-out:#fff; --c-err:#ff6b6b; --c-echo:#4ec9b0; --c-cmd:#ffd700; --c-sys:#bdbdbd;
+  }
+
+  /* ---------------- layout + IDE (uses the variables above) ---------------- */
   .py-head-actions{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
   .py-sel{flex:none; min-width:0; width:auto; font-size:20px; padding:4px 8px; cursor:pointer}
   .py-sel option{background:#020a14}
   .py-wrap{--py-fs:22px; flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:16px}
-  .py-pane{display:flex; flex-direction:column; min-height:0; min-width:0; background:#020a14;
+  .py-pane{display:flex; flex-direction:column; min-height:0; min-width:0; background:var(--ide-bg);
     border:3px solid var(--ink); box-shadow:inset 0 0 0 2px var(--accent-dk), 0 0 18px #3df0ff18}
   .py-bar{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 10px;
-    font-family:var(--font-head); font-size:8px; color:var(--muted); background:#071a2c; border-bottom:2px solid var(--ink); margin:2px 2px 0}
+    font-family:var(--font-head); font-size:8px; color:var(--ide-muted); background:var(--ide-bar); border-bottom:2px solid var(--ink); margin:2px 2px 0}
   .py-bar .grow{flex:1}
-  .py-fname{font-family:var(--font-body); font-size:20px; color:var(--accent); background:transparent; border:none; outline:none;
+  .py-fname{font-family:var(--font-body); font-size:20px; color:var(--ide-accent); background:transparent; border:none; outline:none;
     width:16ch; padding:0 2px; border-bottom:2px dashed transparent}
-  .py-fname:hover,.py-fname:focus{border-bottom-color:var(--accent-dk)}
-  .py-mini{font-family:var(--font-head); font-size:8px; padding:4px 6px; color:var(--muted); box-shadow:inset 0 0 0 2px #1d4a66}
-  .py-mini:hover{color:var(--accent)}
+  .py-fname:hover,.py-fname:focus{border-bottom-color:var(--ide-border)}
+  .py-mini{font-family:var(--font-head); font-size:8px; padding:4px 6px; color:var(--ide-muted); box-shadow:inset 0 0 0 2px #1d4a66}
+  .py-mini:hover{color:var(--ide-accent)}
   #saved{transition:color .3s}
-  #saved.flash{color:var(--green)}
+  #saved.flash{color:var(--c-echo)}
   .py-ed{flex:1; min-height:0; position:relative}
   .py-ed .CodeMirror, .py-ed textarea{position:absolute; inset:0; height:100%; width:100%}
 
-  /* editor theme */
-  .py-ed .CodeMirror{font-family:var(--font-body); font-size:var(--py-fs); line-height:1.05; background:transparent; color:var(--text)}
-  .py-ed textarea{font-family:var(--font-body); font-size:var(--py-fs); background:transparent; color:var(--text); border:none; outline:none; resize:none; padding:8px 12px; tab-size:4}
-  .CodeMirror-gutters{background:#030f1c; border-right:2px solid #0d2a40}
-  .CodeMirror-linenumber{color:#36607a}
-  .CodeMirror-cursor{border-left:3px solid var(--green)}
-  .CodeMirror-selected, .CodeMirror-focused .CodeMirror-selected{background:#17476a !important}
-  .CodeMirror-activeline-background{background:#0a2236}
-  .CodeMirror-matchingbracket{color:var(--green) !important; text-decoration:underline}
-  .cm-keyword{color:#ff7ab6} .cm-def{color:#b48cff} .cm-builtin{color:var(--green)}
-  .cm-string{color:var(--amber)} .cm-number{color:var(--gold)} .cm-comment{color:#4f7690}
-  .cm-variable-2,.cm-property{color:#9ff4ff} .cm-operator{color:#c9d6e8} .cm-meta{color:#ff7ab6}
-  .cm-error{color:var(--red)}
-  .py-errline{background:#4a1222 !important}
+  .py-ed .CodeMirror{font-family:var(--ide-font); font-size:var(--py-fs); line-height:var(--ide-lh); background:var(--ide-bg); color:var(--t-text)}
+  .py-ed textarea{font-family:var(--ide-font); font-size:var(--py-fs); line-height:var(--ide-lh); background:var(--ide-bg); color:var(--ide-text); border:none; outline:none; resize:none; padding:8px 12px; tab-size:4}
+  .py-ed .CodeMirror-gutters{background:var(--ide-gutter); border-right:1px solid var(--ide-border)}
+  .py-ed .CodeMirror-linenumber{color:var(--ide-ln)}
+  .py-ed .CodeMirror-cursor{border-left:2px solid var(--ide-cursor)}
+  body[data-pytheme=soc] .py-ed .CodeMirror-cursor, body[data-pytheme=green] .py-ed .CodeMirror-cursor{border-left-width:3px}
+  .py-ed .CodeMirror-selected, .py-ed .CodeMirror-focused .CodeMirror-selected{background:var(--ide-sel) !important}
+  .py-ed .CodeMirror-line::selection, .py-ed .CodeMirror-line > span::selection, .py-ed .CodeMirror-line > span > span::selection{background:var(--ide-sel)}
+  .py-ed .CodeMirror-activeline-background{background:var(--ide-active)}
+  .py-ed .CodeMirror-matchingbracket{color:var(--ide-match) !important; text-decoration:underline}
+  .py-ed .cm-keyword{color:var(--t-kw)} .py-ed .cm-def{color:var(--t-def)} .py-ed .cm-builtin{color:var(--t-builtin)}
+  .py-ed .cm-string{color:var(--t-str)} .py-ed .cm-number{color:var(--t-num)} .py-ed .cm-comment{color:var(--t-com)}
+  .py-ed .cm-variable,.py-ed .cm-variable-2,.py-ed .cm-property{color:var(--t-var)} .py-ed .cm-operator,.py-ed .cm-punctuation{color:var(--t-op)}
+  .py-ed .cm-meta{color:var(--t-def)} .py-ed .cm-error{color:var(--c-err)}
+  body[data-pytheme=dark] .py-ed .cm-comment, body[data-pytheme=light] .py-ed .cm-comment{font-style:normal}
+  .py-ed .py-errline{background:var(--ide-errline) !important}
 
-  /* console */
-  .py-con{flex:1; min-height:0; overflow:auto; padding:8px 12px 14px; font-size:var(--py-fs); line-height:1.05; cursor:text}
+  .py-con{flex:1; min-height:0; overflow:auto; padding:8px 12px 14px; font-family:var(--ide-font); font-size:var(--py-fs); line-height:var(--ide-lh); cursor:text; background:var(--ide-bg)}
   .py-con::-webkit-scrollbar{width:10px}
-  .py-con::-webkit-scrollbar-track{background:#020a14}
-  .py-con::-webkit-scrollbar-thumb{background:var(--accent-dk); border:2px solid #020a14}
+  .py-con::-webkit-scrollbar-track{background:var(--ide-bg)}
+  .py-con::-webkit-scrollbar-thumb{background:var(--ide-border); border:2px solid var(--ide-bg)}
   #out{white-space:pre-wrap; word-break:break-word}
-  #out [data-k=out]{color:var(--text)}
-  #out [data-k=err]{color:#ff7d93}
-  #out [data-k=echo]{color:var(--green)}
-  #out [data-k=cmd]{color:var(--accent)}
-  #out [data-k=sys]{color:#4f7690}
+  #out [data-k=out]{color:var(--c-out)}
+  #out [data-k=err]{color:var(--c-err)}
+  #out [data-k=echo]{color:var(--c-echo)}
+  #out [data-k=cmd]{color:var(--c-cmd)}
+  #out [data-k=sys]{color:var(--c-sys)}
   #out img{display:block; max-width:100%; margin:8px 0; border:3px solid var(--ink); box-shadow:0 0 0 2px var(--accent-dk); background:#fff}
-  .py-stdin, .py-repl input{font:inherit; color:var(--green); background:transparent; border:none; outline:none; caret-color:var(--green)}
-  .py-stdin{min-width:12ch; width:60%; border-bottom:2px dashed var(--accent-dk)}
+  .py-stdin, .py-repl input{font:inherit; color:var(--c-echo); background:transparent; border:none; outline:none; caret-color:var(--ide-cursor)}
+  .py-stdin{min-width:12ch; width:60%; border-bottom:2px dashed var(--ide-border)}
   .py-repl{display:flex; gap:1ch; align-items:baseline; white-space:pre}
-  .py-repl span{color:var(--accent)}
+  .py-repl span{color:var(--c-cmd)}
   .py-repl input{flex:1; min-width:0; white-space:pre}
   .py-repl[hidden]{display:none}
   #stat{display:flex; align-items:center; gap:6px}
   #stat i{width:8px; height:8px; background:var(--amber); display:inline-block; animation:blink 1s steps(1) infinite}
-  #stat.ok i{background:var(--green); animation:none}
-  #stat.bad i{background:var(--red); animation:none}
-  #stat.ok{color:var(--green)} #stat.bad{color:var(--red)}
+  #stat.ok i{background:var(--c-echo); animation:none}
+  #stat.bad i{background:var(--c-err); animation:none}
+  #stat.ok{color:var(--c-echo)} #stat.bad{color:var(--c-err)}
   .btn kbd{font:inherit; opacity:.6}
   .btn.red[disabled],.btn.green[disabled]{background:#2a3644; color:#6c7c8c; box-shadow:inset -3px -3px 0 #1a222c; cursor:not-allowed; transform:none}
   .py-help h4{font-family:var(--font-head); font-size:10px; color:var(--accent); margin:14px 0 6px}
   .py-help ul{padding-left:20px; color:var(--text); line-height:1.15}
   .py-help code{color:var(--amber); font-family:inherit}
+  .py-themes{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; margin-top:12px}
+  .py-theme{display:flex; flex-direction:column; gap:6px; padding:8px; text-align:left; background:#0000; border:2px solid #ffffff22; border-radius:4px}
+  .py-theme:hover{border-color:#ffffff66}
+  .py-theme.on{border-color:var(--green); box-shadow:0 0 0 1px var(--green)}
+  .py-theme b{font-family:var(--font-head); font-size:8px; color:var(--text); line-height:1.4}
+  .py-swatch{height:58px; border-radius:3px; padding:6px 8px; font:13px/1.35 Consolas, Menlo, monospace; white-space:pre; overflow:hidden; border:1px solid #ffffff1a}
+
+  /* ---------------- flat themes: quiet the site chrome ---------------- */
+  body.py-flat{background:var(--pg-bg)}
+  body.py-flat #splash, body.py-flat .vignette, body.py-flat #ticker{display:none}
+  body.py-flat .app{grid-template-rows:auto 1fr auto}
+  body.py-flat .frame{background:var(--pg-chrome); border:1px solid var(--pg-chrome-border); box-shadow:none; border-radius:6px}
+  body.py-flat .frame::before, body.py-flat .frame::after{display:none}
+  body.py-flat .hud *, body.py-flat .nav *{text-shadow:none !important}
+  body.py-flat .nav-btn.active{background:#ffffff14; border-color:transparent; box-shadow:inset 0 -3px 0 var(--btn-bg)}
+  body.py-flat .nav-btn.active span:not(.px):not(.badge){color:#fff}
+  body.py-flat .page.frame{background:var(--pg-panel); border-color:var(--ide-border)}
+  body.py-flat .page-head{align-items:center}
+  body.py-flat .page-head h1{font-family:var(--ui-font); font-size:18px; font-weight:600; color:var(--pg-text); text-shadow:none}
+  body.py-flat .page-head h1 small{font-family:var(--ui-font); font-size:12px; font-weight:400; color:var(--pg-muted); letter-spacing:0; margin-top:4px}
+  body.py-flat .page .btn{font-family:var(--ui-font); font-size:13px; letter-spacing:0; border-radius:4px; box-shadow:none; padding:6px 12px;
+    background:var(--btn2-bg); color:var(--btn2-text); border:1px solid var(--btn2-border)}
+  body.py-flat .page .btn.green{background:var(--btn-bg); color:var(--btn-text); border-color:var(--btn-bg)}
+  body.py-flat .page .btn.red:not([disabled]){background:#c42b1c; color:#fff; border-color:#c42b1c}
+  body.py-flat .page .btn[disabled]{opacity:.45; background:var(--btn2-bg); color:var(--btn2-text); border-color:var(--btn2-border)}
+  body.py-flat .page .btn:hover{transform:none; filter:brightness(1.08)}
+  body.py-flat .page .py-sel{font-family:var(--ui-font); font-size:13px; background:var(--btn2-bg); color:var(--btn2-text);
+    border:1px solid var(--btn2-border); box-shadow:none; border-radius:4px; padding:5px 8px}
+  body.py-flat .py-sel option{background:var(--btn2-bg); color:var(--btn2-text)}
+  body.py-flat .py-pane{border:1px solid var(--ide-border); box-shadow:none; border-radius:4px; overflow:hidden}
+  body.py-flat .py-bar{font-family:var(--ui-font); font-size:12px; margin:0; border-bottom:1px solid var(--ide-border)}
+  body.py-flat .py-mini{font-family:var(--ui-font); font-size:12px; box-shadow:none; border:1px solid var(--ide-border); border-radius:3px; padding:2px 7px}
+  body.py-flat .py-fname{font-family:var(--ui-font); font-size:13px}
+  body.py-flat #stat i{border-radius:50%}
+  body.py-flat #out img{border:1px solid var(--ide-border); box-shadow:none}
+
   @media (max-width:900px){
     .py-wrap{grid-template-columns:1fr; grid-template-rows:minmax(300px,55vh) minmax(260px,45vh)}
   }
 </style>
 </head>
 <body>
+<script>/* apply the saved Python Lab theme before anything draws */
+try { var t = localStorage.getItem('soc.py.theme'); if (!/^(soc|dark|light|midnight|paper|green|contrast)$/.test(t || '')) t = 'soc';
+  document.body.dataset.pytheme = t; if (t !== 'soc') document.body.classList.add('py-flat'); } catch(e){ document.body.dataset.pytheme = 'soc'; }
+</script>
 <canvas id="splash" width="320" height="180"></canvas>
 <div class="vignette"></div>
 
@@ -109,6 +236,7 @@
           </select>
           <button class="btn ghost sm" id="openBtn" title="Open a .py file from your computer">OPEN</button>
           <button class="btn ghost sm" id="saveBtn" title="Download your code as a .py file">DOWNLOAD</button>
+          <button class="btn ghost sm" id="themeBtn" title="Change how the editor looks">THEME</button>
           <button class="btn ghost sm" id="helpBtn" title="How the Python Lab works">?</button>
           <button class="btn red" id="stopBtn" disabled title="Stop the running program">■ STOP</button>
           <button class="btn green" id="runBtn" title="Run (Ctrl+Enter)">▶ RUN <kbd>CTRL+↵</kbd></button>
@@ -712,19 +840,52 @@ for y in range(-12, 13):
       <li>If there's an error, the line that caused it is highlighted in red.</li></ul>
     <h4>EDITOR</h4><ul>
       <li>Your code autosaves on this device. <b>DOWNLOAD</b> keeps a copy as a <code>.py</code> file; <b>OPEN</b> loads one.</li>
-      <li><code>Tab</code> indents, <code>Ctrl+/</code> comments out lines, <b>A− / A+</b> change the text size.</li></ul>
+      <li><code>Tab</code> indents, <code>Ctrl+/</code> comments out lines, <b>A− / A+</b> change the text size.</li>
+      <li><b>THEME</b> switches the look, from the retro SOC style to a plain VS Code–style editor.</li></ul>
     <h4>LIBRARIES</h4><ul>
       <li>The standard library is all here (random, math, string, hashlib, collections, datetime…).</li>
       <li><code>numpy</code>, <code>pandas</code>, <code>matplotlib</code> and other science libraries download automatically the first time you import them. Charts appear in the console.</li>
       <li>Not available: <code>turtle</code>, <code>tkinter</code>, <code>pygame</code>, real network access, and files that last after you leave the page.</li></ul></div>`);
 
-  /* text size */
+  /* themes + text size (each theme remembers its own size) */
+  const THEMES = {
+    soc:      { name: 'SOC Command',   note: 'The original retro look',    size: 22 },
+    dark:     { name: 'Dark Modern',   note: 'Like VS Code, dark',          size: 15 },
+    light:    { name: 'Light Modern',  note: 'Like VS Code, light',         size: 15 },
+    midnight: { name: 'Midnight',      note: 'Soft purple dark',            size: 15 },
+    paper:    { name: 'Paper',         note: 'Warm and easy on the eyes',   size: 15 },
+    green:    { name: 'Green Screen',  note: 'Old-school terminal',         size: 22 },
+    contrast: { name: 'High Contrast', note: 'Bold colors, easiest to read', size: 16 }
+  };
   const wrap = $('wrap');
-  let fs = +(store.get('soc.py.fs') || 22);
-  function applyFs(){ wrap.style.setProperty('--py-fs', fs + 'px'); cm.refresh(); store.set('soc.py.fs', fs); }
-  $('fsDown').onclick = () => { fs = Math.max(14, fs - 2); applyFs(); };
-  $('fsUp').onclick = () => { fs = Math.min(36, fs + 2); applyFs(); };
-  applyFs();
+  let theme = THEMES[document.body.dataset.pytheme] ? document.body.dataset.pytheme : 'soc', fs = 22;
+  function applyFs(){ wrap.style.setProperty('--py-fs', fs + 'px'); cm.refresh(); store.set('soc.py.fs.' + theme, fs); }
+  function setTheme(t){
+    theme = THEMES[t] ? t : 'soc';
+    document.body.dataset.pytheme = theme;
+    document.body.classList.toggle('py-flat', theme !== 'soc');
+    store.set('soc.py.theme', theme);
+    fs = +(store.get('soc.py.fs.' + theme) || THEMES[theme].size);
+    applyFs();
+  }
+  $('fsDown').onclick = () => { fs = Math.max(11, fs - 1); applyFs(); };
+  $('fsUp').onclick = () => { fs = Math.min(36, fs + 1); applyFs(); };
+  setTheme(theme);
+  const SAMPLE = `<span style="color:var(--t-kw)">def</span> <span style="color:var(--t-def)">greet</span>(name):
+    <span style="color:var(--t-builtin)">print</span>(<span style="color:var(--t-str)">"hi"</span>, name, <span style="color:var(--t-num)">42</span>)
+<span style="color:var(--t-com)"># a comment</span>`;
+  $('themeBtn').onclick = () => {
+    const m = modal(`<h3>EDITOR THEME</h3><p class="note">Pick a look. It's saved on this device.</p>
+      <div class="py-themes">${Object.entries(THEMES).map(([k, t]) => `
+        <button class="py-theme ${k === theme ? 'on' : ''}" data-t="${k}">
+          <div class="py-swatch" data-pytheme="${k}" style="background:var(--ide-bg); color:var(--t-text); font-family:var(--ide-font); ${k === 'soc' || k === 'green' ? 'font-size:18px; line-height:1.05' : ''}">${SAMPLE}</div>
+          <b>${esc(t.name.toUpperCase())}</b><span class="note" style="margin:0">${esc(t.note)}</span>
+        </button>`).join('')}</div>`, { wide: true });
+    m.el.querySelectorAll('.py-theme').forEach(b => b.onclick = () => {
+      setTheme(b.dataset.t);
+      m.el.querySelectorAll('.py-theme').forEach(x => x.classList.toggle('on', x === b));
+    });
+  };
 
   spawn();                                   // start booting Python while the login check runs
 
